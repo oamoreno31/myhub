@@ -1,7 +1,7 @@
 # 07 · Multiusuario: registro con aprobación y superadmin
 
 > Evaluación y plan para abrir Plata Clara a varias personas. Cada una ve **solo** su información; el superadmin aprueba, rechaza y bloquea cuentas **sin acceder a los datos financieros** de nadie.
-> Estado: **en curso** (fase F7): F7.1 hecha en local, sin aplicar en producción. Escrito el 23-nov-2026 sobre el código real de `myhub/` (migraciones F0–F6).
+> Estado: **en curso** (fase F7): F7.1 aplicada en producción (23-dic-2026). Escrito el 23-nov-2026 sobre el código real de `myhub/` (migraciones F0–F6).
 
 ---
 
