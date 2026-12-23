@@ -7,6 +7,8 @@ export type EstadoAccion = {
   error?: string;
   errores?: ErroresCampo;
   mensaje?: string;
+  /** Salió bien, pero algo quedó pendiente: el mensaje se muestra como advertencia. */
+  aviso?: boolean;
   /** Cambia en cada envío exitoso para que el cliente reaccione (cerrar hoja, toast). */
   marca?: number;
   id?: string;

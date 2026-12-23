@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
-/** Botón de eliminar con confirmación (la acción no se puede deshacer). */
+/** Botón con confirmación. Por defecto es de eliminar; con `destructivo={false}` toma el color normal. */
 export function BotonConfirmar({
   etiqueta,
   titulo,
@@ -23,6 +23,7 @@ export function BotonConfirmar({
   icono = <Trash2Icon />,
   onConfirmar,
   disabled,
+  destructivo = true,
 }: {
   etiqueta: ReactNode;
   titulo: string;
@@ -31,11 +32,12 @@ export function BotonConfirmar({
   icono?: ReactNode;
   onConfirmar: () => void;
   disabled?: boolean;
+  destructivo?: boolean;
 }) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="ghost" className="text-destructive" disabled={disabled}>
+        <Button variant="ghost" className={destructivo ? "text-destructive" : undefined} disabled={disabled}>
           {icono} {etiqueta}
         </Button>
       </AlertDialogTrigger>
@@ -44,7 +46,7 @@ export function BotonConfirmar({
         <AlertDialogDescription>{detalle}</AlertDialogDescription>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction destructivo onClick={onConfirmar}>
+          <AlertDialogAction destructivo={destructivo} onClick={onConfirmar}>
             {confirmar}
           </AlertDialogAction>
         </AlertDialogFooter>

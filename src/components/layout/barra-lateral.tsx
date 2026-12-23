@@ -3,10 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/marca/logo";
-import { estaActivo, NAVEGACION } from "@/lib/navegacion";
+import { estaActivo, navegacionPara } from "@/lib/navegacion";
 import { cn } from "@/lib/utils";
 
-export function BarraLateral({ nombre, periodo }: { nombre: string; periodo: string }) {
+export function BarraLateral({
+  nombre,
+  periodo,
+  esSuperadmin,
+}: {
+  nombre: string;
+  periodo: string;
+  esSuperadmin: boolean;
+}) {
   const pathname = usePathname();
 
   return (
@@ -20,7 +28,7 @@ export function BarraLateral({ nombre, periodo }: { nombre: string; periodo: str
       </Link>
 
       <nav aria-label="Principal" className="flex flex-col gap-1">
-        {NAVEGACION.map((item) => {
+        {navegacionPara(esSuperadmin).map((item) => {
           const activo = estaActivo(item.href, pathname);
           const Icono = item.icono;
           return (

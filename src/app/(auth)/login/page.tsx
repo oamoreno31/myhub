@@ -6,6 +6,7 @@ export const metadata: Metadata = { title: "Entrar" };
 
 const ERRORES: Record<string, string> = {
   "no-autorizado": "Este correo no tiene acceso a Plata Clara.",
+  "cuenta-suspendida": "Tu cuenta está suspendida. Escríbele a quien administra Plata Clara.",
   "enlace-invalido": "El enlace expiró o ya se usó. Pide uno nuevo.",
 };
 

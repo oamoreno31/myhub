@@ -11,6 +11,7 @@ import { serverEnv } from "@/lib/env.server";
 import { obtenerPeriodoActual, obtenerPeriodoSeleccionado } from "@/lib/periodo-seleccionado";
 import { createClient } from "@/lib/supabase/server";
 import { obtenerPrestamos } from "@/lib/deudas";
+import { obtenerPerfil } from "@/lib/perfil";
 import { obtenerTarjetas } from "@/lib/tarjetas";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -21,7 +22,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   const email = (data.claims.email as string | undefined) ?? "";
   const metadatos = data.claims.user_metadata as { nombre?: string } | undefined;
-  const nombre = metadatos?.nombre ?? email.split("@")[0] ?? "Usuario";
+  const perfil = await obtenerPerfil();
+  const esSuperadmin = perfil?.rol === "superadmin";
+  const nombre = perfil?.nombre ?? metadatos?.nombre ?? email.split("@")[0] ?? "Usuario";
 
   const [periodo, actual] = [await obtenerPeriodoSeleccionado(), obtenerPeriodoActual()];
   const hoy = hoyISO(new Date(), serverEnv().APP_TIMEZONE);
@@ -78,6 +81,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-dvh">
       <BarraLateral
+        esSuperadmin={esSuperadmin}
         nombre={nombre}
         periodo={`${nombrePeriodo(periodo)} · ${periodo === actual ? "mes en curso" : "consultando"}`}
       />
@@ -94,7 +98,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <main className="flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pb-12">{children}</main>
       </div>
 
-      <BarraInferior registro={registro("flotante")} />
+      <BarraInferior esSuperadmin={esSuperadmin} registro={registro("flotante")} />
     </div>
   );
 }

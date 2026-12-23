@@ -17,6 +17,7 @@ const PANTALLAS = [
   "/historico",
   "/configuracion",
   "/configuracion?seccion=datos",
+  "/admin/usuarios",
 ];
 
 for (const tema of ["light", "dark"] as const) {

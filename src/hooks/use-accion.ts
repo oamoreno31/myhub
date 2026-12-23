@@ -26,7 +26,7 @@ export function useAccion(accion: Accion, onExito?: (estado: EstadoAccion) => vo
   useEffect(() => {
     if (estado.ok && estado.marca && estado.marca !== ultimaMarca.current) {
       ultimaMarca.current = estado.marca;
-      if (estado.mensaje) toast.success(estado.mensaje);
+      if (estado.mensaje) (estado.aviso ? toast.warning : toast.success)(estado.mensaje);
       callback.current?.(estado);
     } else if (estado.ok === false && estado.error && ultimoError.current !== estado) {
       ultimoError.current = estado;

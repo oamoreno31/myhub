@@ -1,12 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
-import { correoPermitido } from "@/lib/auth/lista-blanca";
 import { publicEnv } from "@/lib/env";
-import { serverEnv } from "@/lib/env.server";
 import type { Database } from "@/types/database";
 
 /** Rutas accesibles sin sesión. */
-const RUTAS_PUBLICAS = ["/login", "/auth/confirm"];
+const RUTAS_PUBLICAS = ["/login", "/auth/confirm", "/cuenta/contrasena"];
 
 function esPublica(pathname: string) {
   return RUTAS_PUBLICAS.some((r) => pathname === r || pathname.startsWith(`${r}/`));
@@ -15,7 +13,8 @@ function esPublica(pathname: string) {
 /**
  * Refresca la sesión de Supabase en cada petición y aplica la protección de rutas:
  * - Sin sesión → /login?next=<ruta>
- * - Sesión de un correo fuera de la lista blanca → se cierra y va a /login?error=no-autorizado
+ * - Cuenta bloqueada → se cierra la sesión y va a /login?error=cuenta-suspendida
+ * - Sesión sin perfil → se cierra y va a /login?error=no-autorizado
  * - Con sesión en /login → /
  */
 export async function updateSession(request: NextRequest) {
@@ -60,9 +59,16 @@ export async function updateSession(request: NextRequest) {
     return redirigir("/login", pathname === "/" ? undefined : { next: `${pathname}${search}` });
   }
 
-  if (!correoPermitido(claims.email as string | undefined, serverEnv().ALLOWED_EMAILS)) {
+  // Si la consulta falla (red, base en pausa) se deja pasar: la política cuenta_activa de la base
+  // sigue protegiendo los datos y no se cierra la sesión por un error pasajero.
+  const { data: perfil, error } = await supabase
+    .from("perfiles")
+    .select("estado")
+    .eq("user_id", claims.sub)
+    .maybeSingle();
+  if (!error && perfil?.estado !== "activo") {
     await supabase.auth.signOut();
-    return redirigir("/login", { error: "no-autorizado" });
+    return redirigir("/login", { error: perfil ? "cuenta-suspendida" : "no-autorizado" });
   }
 
   if (pathname === "/login") return redirigir("/");

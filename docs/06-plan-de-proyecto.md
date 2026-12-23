@@ -115,8 +115,9 @@ Supuesto de dedicación: ~12 h/semana (en paralelo con Devtopia). Ajustable.
 
 ### F7 — Multiusuario (docs/07) — en curso
 - [x] **F7.1** Migración `20261223000100_multiusuario.sql`: `perfiles`, `solicitudes_registro`, `admin_bitacora` (solo inserción), `parametros_sistema`; backfill (el usuario más antiguo es superadmin); política restrictiva `cuenta_activa` en todas las tablas financieras y en Storage; las funciones que saltan RLS (respaldo, periodo, tokens, Atajos) exigen cuenta activa; cron solo para cuentas activas; funciones `admin_*`. Pruebas: `tests/db/aislamiento.test.ts` (recorre todo el esquema) y `tests/db/multiusuario.test.ts`. **Aplicada en producción el 23-dic-2026**
-- [ ] **F7.0** Correo: dominio `plataclara.devtopiaws.com` verificado en Resend (plan gratis, DNS en Hostinger) y SMTP de Supabase funcionando; faltan Turnstile y textos legales
-- [ ] **F7.2** Registro público · **F7.3** Panel superadmin · **F7.4** Gestión de cuentas · **F7.5** Cierre
+- [ ] **F7.0** Correo: dominio `plataclara.devtopiaws.com` verificado en Resend (plan gratis, DNS en Hostinger) y SMTP de Supabase funcionando; faltan los textos legales (Turnstile ya no aplica)
+- [x] **F7.2** Usuarios administrados por el superadmin (reemplaza el registro público y la aprobación de solicitudes): `/admin/usuarios` con alta, lista, estado, correo de recuperación, bloqueo y desbloqueo; página `/cuenta/contrasena`; `ALLOWED_EMAILS` reemplazado por el estado del perfil. Migración `20261224000100_usuarios_admin.sql` (tope de usuarios en la base, `admin_completar_alta`, acciones nuevas en la bitácora). **Falta aplicarla en producción**
+- [ ] **F7.3** Cuenta propia (`/configuracion/cuenta`, eliminar cuenta), MFA del superadmin, generalizar textos de Devtopia, textos legales
 - Historial de migraciones corregido (las dos de F8 se habían aplicado a mano): `pnpm db:push` vuelve a ser seguro. Aplicar siempre las migraciones **antes** de desplegar el código que las usa.
 
 ### F8 — Captura desde iPhone (docs/08) — en curso

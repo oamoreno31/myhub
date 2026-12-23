@@ -5,6 +5,8 @@
 
 ---
 
+> **Cambio de diseño (23-dic-2026): no hay registro público.** El superadmin crea cada cuenta. Lo vigente está en §10.2; lo que se lee en §2, §3, §5, §6 y §9 sobre `/registro`, solicitudes, aprobar/rechazar y Turnstile queda solo como referencia.
+
 ## 1. Veredicto: es viable y el costo es moderado
 
 La app se diseñó para un usuario, pero **la base ya es multiusuario**. Lo que se verificó en el código:
@@ -249,29 +251,44 @@ Todas validan con Zod, verifican rol en servidor, escriben en `admin_bitacora` y
 - El correo se guarda en `text` en minúsculas en lugar de `citext`. `ultimo_ingreso` se lee de `auth.users.last_sign_in_at`, sin duplicarlo.
 - En una instalación nueva, el primer usuario es el superadmin. `eliminar_mi_cuenta()` queda para F7.4.
 
+## 10.2 Lo que se construyó: usuarios administrados (F7.2)
+
+**Vista `/admin/usuarios`** (menú *Usuarios*, solo superadmin; los demás reciben 404):
+
+- **Nuevo usuario:** nombre, correo y, opcionales, celular y ciudad. Crea la cuenta sin contraseña y envía el enlace para crearla. El superadmin nunca conoce la contraseña.
+- **Lista:** nombre, correo, *Activo* / *Bloqueado*, último ingreso o *Aún no ha entrado*, fecha y motivo del bloqueo. Ninguna cifra.
+- **Correo de recuperación:** enlace nuevo (anula el anterior). Sirve también para reenviar la invitación.
+- **Bloquear** (con motivo) y **Desbloquear**. Los datos se conservan. No envía correo.
+
+**Cómo funciona**
+
+- `src/actions/admin.ts` comprueba `es_superadmin()` con la sesión antes de crear el cliente con la llave secreta.
+- **Enlace:** `auth.admin.generateLink({ type: "recovery" })` y correo propio con Resend hacia `/cuenta/contrasena?token_hash=…`. El token se consume al **enviar** el formulario, no al abrir la página, para que los filtros de correo no lo gasten. Vence en 1 hora (*Email OTP expiration* en Supabase; si cambia, ajustar el texto en `lib/domain/correo-contrasena.ts`).
+- Al guardar la contraseña se cierran las otras sesiones de esa cuenta. Mínimo 10 caracteres.
+- **Bloqueo:** primero la base (corta los datos al instante) y luego el ban en Auth. **Desbloqueo:** al revés, para que un fallo a mitad la deje bloqueada.
+- **Proxy:** en cada petición consulta el estado del perfil; reemplaza `ALLOWED_EMAILS`.
+- **Tope:** trigger en `perfiles`; cuentan las cuentas activas, incluido el superadmin. Para cambiarlo: `update parametros_sistema set max_usuarios = 15;`
+- El login y el enlace mágico responden igual exista o no la cuenta.
+- La tabla `solicitudes_registro` y su función quedan sin uso.
+
 ## 11. Decisiones pendientes (con recomendación)
 
 | Decisión | Recomendación |
 |---|---|
 | ¿Quién es el Responsable del tratamiento: tú o Devtopia? | Tú como persona natural mientras sea uso entre conocidos; Devtopia si se vuelve producto. |
-| ¿Mostrar el motivo de rechazo al usuario? | Opcional por solicitud (casilla), por defecto no |
 | ¿Espacios compartidos (pareja/hogar)? | Decidir antes de abrir el registro; si es probable, diseñar `espacio_id` desde F7.1 |
-| ¿Indexar `/registro` en buscadores? | No, mientras sea por invitación informal |
 
 ---
 
 ## 12. Checklist de aceptación de la Fase 7
 
-- [ ] Sin sesión, `/registro` muestra el formulario; sin aceptar la política no deja enviar.
-- [ ] Al enviar llega "Confirma tu correo"; sin confirmar, el superadmin no recibe nada y a las 24 h la solicitud expira.
-- [ ] Al confirmar llegan "Recibimos tu solicitud" (al usuario) y "Nueva solicitud" (al superadmin) con los datos del formulario.
-- [ ] El botón del correo abre el detalle en `/admin`, pide confirmación y no aprueba al solo abrir el enlace.
-- [ ] Aprobar envía "Crea tu contraseña"; el usuario la crea, entra y ve el asistente con 0 movimientos y las categorías por defecto.
+Por comprobar en producción con una cuenta real:
+
+- [ ] Crear un usuario envía "Tu cuenta de Plata Clara está lista"; el usuario la crea, entra y ve el asistente con 0 movimientos y las categorías por defecto.
 - [ ] Con dos usuarios, ninguno ve cifras, cuentas, comprobantes, respaldos ni recordatorios del otro.
-- [ ] Rechazar envía el correo de rechazo y no crea usuario en Auth.
-- [ ] Un usuario normal que abre `/admin` recibe 404.
-- [ ] En `/admin/usuarios/<id>` solo aparecen datos de registro, estado y fechas; ningún monto.
-- [ ] Bloquear: el usuario es expulsado en < 1 min, no puede volver a entrar y recibe el correo; desbloquear lo restablece con sus datos intactos.
+- [ ] Un usuario normal que abre `/admin/usuarios` recibe 404.
+- [ ] En `/admin/usuarios` solo aparecen datos de registro, estado y fechas; ningún monto.
+- [ ] Bloquear: el usuario es expulsado en < 1 min, no puede volver a entrar; desbloquear lo restablece con sus datos intactos.
 - [ ] Toda acción del superadmin queda en la bitácora de administración.
 - [ ] *Eliminar mi cuenta* pide confirmación, se puede cancelar en 15 días y luego borra todo.
 - [ ] El superadmin no puede bloquearse ni quitarse el rol a sí mismo.

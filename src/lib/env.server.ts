@@ -2,21 +2,11 @@ import "server-only";
 import { z } from "zod";
 
 const serverSchema = z.object({
-  /** Correos autorizados, separados por coma. Nadie más puede entrar aunque exista en Auth. */
-  ALLOWED_EMAILS: z
-    .string()
-    .min(1, "Falta ALLOWED_EMAILS")
-    .transform((v) =>
-      v
-        .split(",")
-        .map((e) => e.trim().toLowerCase())
-        .filter(Boolean),
-    ),
   APP_TIMEZONE: z.string().default("America/Bogota"),
-  /** Solo para rutas de cron y tareas administrativas. */
+  /** Solo para rutas de cron y la administración de usuarios. */
   SUPABASE_SECRET_KEY: z.string().optional(),
   CRON_SECRET: z.string().optional(),
-  /** Correo de recordatorios (opcional). Sin llave, el cron no envía correos. */
+  /** Recordatorios y enlaces de contraseña. Sin llave no se envía ningún correo. */
   RESEND_API_KEY: z.string().optional(),
   RESEND_API_URL: z.url().default("https://api.resend.com"),
   EMAIL_FROM: z.string().default("Plata Clara <onboarding@resend.dev>"),
@@ -30,7 +20,6 @@ let cache: ServerEnv | null = null;
 
 export function serverEnv(): ServerEnv {
   cache ??= serverSchema.parse({
-    ALLOWED_EMAILS: process.env.ALLOWED_EMAILS ?? process.env.ALLOWED_EMAIL,
     APP_TIMEZONE: process.env.APP_TIMEZONE || undefined,
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY,
     CRON_SECRET: process.env.CRON_SECRET,

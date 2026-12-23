@@ -6,7 +6,7 @@ Guía para desarrollar este proyecto con asistencia de IA. Leer antes de escribi
 
 ## Contexto
 
-- App personal (un usuario: Omar) de ingresos, gastos, obligaciones mensuales, tarjetas de crédito y deudas. Colombia, COP, `es-CO`, zona `America/Bogota`.
+- App de uso personal y familiar (hasta 10 usuarios; Omar es el superadmin y crea las cuentas en `/admin/usuarios`, sin registro público) de ingresos, gastos, obligaciones mensuales, tarjetas de crédito y deudas. Colombia, COP, `es-CO`, zona `America/Bogota`.
 - La especificación completa está en `docs/01` a `docs/06`. **El doc 03 (tarjetas) es la fuente de verdad de la lógica financiera**; no inventar reglas distintas.
 - Idioma: UI, mensajes de error, nombres de tablas/columnas y dominio en **español**; código de infraestructura (hooks, utils genéricos) puede estar en inglés.
 - Estado y siguiente paso: `docs/06-plan-de-proyecto.md` (marcar casillas al cerrar tareas).
@@ -28,7 +28,7 @@ Next.js 16.3 (App Router, Turbopack por defecto) · React 19.2 · TypeScript 5.9
 2. **Dinero:** BD `numeric(14,2)`; en TS operar en centavos enteros (`lib/domain/dinero.ts`), nunca sumar floats. Mostrar siempre con `formatearCOP()`.
 3. **Fechas:** columnas `date` para hechos contables; periodos "YYYY-MM" con `lib/domain/periodos.ts` (zona Bogotá explícita).
 4. **Lecturas** desde tablas/vistas en Server Components con `lib/supabase/server.ts`; **escrituras** con Server Actions en `src/actions/*` validadas con Zod; luego `revalidatePath`.
-5. **RLS en toda tabla nueva** (política `propietario` + `grant` explícito a `authenticated`, `revoke` a `anon`). `user_id default auth.uid()`. El cliente admin (`lib/supabase/admin.ts`) solo en `/api/cron/*`.
+5. **RLS en toda tabla nueva** (política `propietario` + `grant` explícito a `authenticated`, `revoke` a `anon`). `user_id default auth.uid()`. El cliente admin (`lib/supabase/admin.ts`) solo en `/api/cron/*` y `src/actions/admin.ts` (después de comprobar `es_superadmin()`).
 6. **Migraciones** en `supabase/migrations/<timestamp>_<nombre>.sql`, una por cambio, nunca editar una ya aplicada en producción. Cada migración nueva lleva pruebas en `tests/db/` (PGlite con stub de Supabase). Regenerar tipos con `pnpm db:types`.
 7. **No doble conteo:** compras TC = gasto de consumo; pagos TC = caja (solo `imputado_otros` es gasto). Préstamos otorgados, aportes y transferencias no son gasto.
 8. Meses **cerrados** son de solo lectura (trigger). No saltarse el bloqueo desde la app.

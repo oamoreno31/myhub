@@ -10,6 +10,7 @@ import {
   type LucideIcon,
   PieChartIcon,
   SettingsIcon,
+  UsersIcon,
 } from "lucide-react";
 
 export type ItemNavegacion = {
@@ -34,6 +35,13 @@ export const NAVEGACION: ItemNavegacion[] = [
   { href: "/historico", etiqueta: "Histórico", icono: HistoryIcon, fase: 4 },
   { href: "/configuracion", etiqueta: "Configuración", icono: SettingsIcon, fase: 1 },
 ];
+
+const ADMINISTRACION: ItemNavegacion[] = [{ href: "/admin/usuarios", etiqueta: "Usuarios", icono: UsersIcon, fase: 7 }];
+
+/** Menú según el rol. Es solo comodidad: el permiso lo exige la página y la base de datos. */
+export function navegacionPara(esSuperadmin: boolean): ItemNavegacion[] {
+  return esSuperadmin ? [...NAVEGACION, ...ADMINISTRACION] : NAVEGACION;
+}
 
 /** Un ítem está activo si la ruta coincide o es una subruta (salvo Inicio, que es exacto). */
 export function estaActivo(href: string, pathname: string): boolean {

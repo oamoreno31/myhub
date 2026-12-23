@@ -3,9 +3,9 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { correoPermitido, rutaSegura } from "@/lib/auth/lista-blanca";
-import { serverEnv } from "@/lib/env.server";
+import { rutaSegura } from "@/lib/auth/ruta-segura";
 import { createClient } from "@/lib/supabase/server";
+import { contrasenaNuevaSchema, erroresPorCampo } from "@/lib/validaciones";
 
 export type EstadoLogin = {
   error?: string;
@@ -33,11 +33,8 @@ export async function iniciarSesion(_prev: EstadoLogin, formData: FormData): Pro
   }
   const { email, password, next } = parsed.data;
 
-  // Mismo mensaje para correos no autorizados: no se revela quién tiene acceso.
-  if (!correoPermitido(email, serverEnv().ALLOWED_EMAILS)) {
-    return { error: ERROR_GENERICO, email };
-  }
-
+  // Mismo mensaje si el correo no existe, la clave no es o la cuenta está bloqueada: no se revela
+  // quién tiene acceso. El estado de la cuenta lo exige el proxy en cada petición.
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
@@ -55,10 +52,6 @@ export async function enviarEnlaceMagico(_prev: EstadoLogin, formData: FormData)
   const { email, next } = parsed.data;
   const mensaje = "Si el correo tiene acceso, te llegará un enlace para entrar.";
 
-  if (!correoPermitido(email, serverEnv().ALLOWED_EMAILS)) {
-    return { mensaje, email };
-  }
-
   const h = await headers();
   const origen = h.get("origin") ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const destino = new URL("/auth/confirm", origen);
@@ -69,10 +62,49 @@ export async function enviarEnlaceMagico(_prev: EstadoLogin, formData: FormData)
     email,
     options: { shouldCreateUser: false, emailRedirectTo: destino.toString() },
   });
-  if (error && error.status !== 422) {
+  // Correo sin cuenta, bloqueado o repetido muy seguido (4xx): el mismo mensaje, para no revelarlo.
+  if (error && !(error.status && error.status >= 400 && error.status < 500)) {
     return { error: "No se pudo enviar el enlace. Intenta de nuevo en un minuto.", email };
   }
   return { mensaje, email };
+}
+
+export type EstadoContrasena = {
+  error?: string;
+  errores?: Record<string, string>;
+  /** El enlace (de un solo uso) ya se validó en un intento anterior: basta con la sesión que abrió. */
+  verificado?: boolean;
+};
+
+/**
+ * Crea o cambia la contraseña con el enlace que envía el superadmin.
+ * El enlace se consume aquí, al enviar el formulario, y no al abrir la página: los filtros de correo
+ * que visitan los enlaces por adelantado no lo gastan.
+ */
+export async function guardarContrasena(prev: EstadoContrasena, formData: FormData): Promise<EstadoContrasena> {
+  const parsed = contrasenaNuevaSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { verificado: prev.verificado, errores: erroresPorCampo(parsed.error) };
+  const { token_hash, password } = parsed.data;
+
+  const supabase = await createClient();
+  if (!prev.verificado) {
+    const { error } = await supabase.auth.verifyOtp({ type: "recovery", token_hash });
+    if (error) return { error: "El enlace expiró o ya se usó. Pide uno nuevo a quien administra Plata Clara." };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    const mensaje =
+      error.code === "same_password"
+        ? "La contraseña nueva debe ser distinta de la anterior."
+        : error.code === "weak_password"
+          ? "Esa contraseña es muy fácil de adivinar. Prueba con otra."
+          : "No se pudo guardar la contraseña. Intenta de nuevo.";
+    return { verificado: true, error: mensaje };
+  }
+  // Quien tuviera una sesión abierta con la clave anterior queda por fuera.
+  await supabase.auth.signOut({ scope: "others" });
+  redirect("/");
 }
 
 export async function cerrarSesion() {

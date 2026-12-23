@@ -4,21 +4,22 @@ import { EllipsisIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { estaActivo, NAVEGACION } from "@/lib/navegacion";
+import { estaActivo, type ItemNavegacion, navegacionPara } from "@/lib/navegacion";
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 
 const claseItem =
   "flex h-full flex-col items-center justify-center gap-1 text-[11px] font-bold outline-none focus-visible:text-primary";
 
-export function BarraInferior({ registro }: { registro: ReactNode }) {
+export function BarraInferior({ registro, esSuperadmin }: { registro: ReactNode; esSuperadmin: boolean }) {
   const pathname = usePathname();
-  const principales = NAVEGACION.filter((i) => i.enBarraMovil);
+  const navegacion = navegacionPara(esSuperadmin);
+  const principales = navegacion.filter((i) => i.enBarraMovil);
   const [izquierda, derecha] = [principales.slice(0, 2), principales.slice(2)];
-  const secundarios = NAVEGACION.filter((i) => !i.enBarraMovil);
+  const secundarios = navegacion.filter((i) => !i.enBarraMovil);
   const masActivo = secundarios.some((i) => estaActivo(i.href, pathname));
 
-  const renderItem = (item: (typeof NAVEGACION)[number]) => {
+  const renderItem = (item: ItemNavegacion) => {
     const activo = estaActivo(item.href, pathname);
     const Icono = item.icono;
     return (

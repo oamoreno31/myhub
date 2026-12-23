@@ -140,10 +140,9 @@ Variables (`.env.example`):
 ```
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=   # llave publicable sb_publishable_… (reemplaza a la anon key)
-SUPABASE_SECRET_KEY=                    # sb_secret_…, solo servidor (cron)
+SUPABASE_SECRET_KEY=                    # sb_secret_…, solo servidor (cron y /admin/usuarios)
 CRON_SECRET=
-ALLOWED_EMAILS=oamoreno31@gmail.com     # lista separada por comas
-RESEND_API_KEY=                   # opcional (correo de recordatorios)
+RESEND_API_KEY=                   # recordatorios y enlaces de contraseña
 EMAIL_FROM=Plata Clara <onboarding@resend.dev>
 APP_URL=                          # opcional; en Vercel se deduce
 APP_TIMEZONE=America/Bogota

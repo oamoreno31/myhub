@@ -44,7 +44,6 @@ Crea el archivo `.env.local` copiando `.env.example` y completa con esos valores
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 SUPABASE_SECRET_KEY=sb_secret_...
-ALLOWED_EMAILS=oamoreno31@gmail.com
 CRON_SECRET=cualquier-cadena-local
 APP_TIMEZONE=America/Bogota
 ```
@@ -138,10 +137,9 @@ GitHub Actions correrá el CI (lint, formato, tipos, pruebas, build) en cada pus
    | `NEXT_PUBLIC_SUPABASE_URL` | `https://<ref>.supabase.co` |
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` |
    | `SUPABASE_SECRET_KEY` | `sb_secret_…` |
-   | `ALLOWED_EMAILS` | `oamoreno31@gmail.com` |
    | `CRON_SECRET` | cadena aleatoria (ver abajo) |
    | `APP_TIMEZONE` | `America/Bogota` |
-   | `RESEND_API_KEY` | *(opcional)* llave de Resend para el correo de recordatorios |
+   | `RESEND_API_KEY` | llave de Resend: recordatorios y correos de contraseña |
    | `EMAIL_FROM` | *(opcional)* remitente, p. ej. `Plata Clara <avisos@tu-dominio>` |
 
    Para generar `CRON_SECRET`:
@@ -286,6 +284,9 @@ Las automatizaciones van con **Ejecutar inmediatamente**. La primera vez que el 
 |---|---|---|
 | Error al arrancar: "NEXT_PUBLIC_SUPABASE_URL debe ser una URL" | Falta `.env.local` o variable en Vercel | Revisa el paso 2 o 7 |
 | Configuración no muestra categorías | El usuario se creó antes de aplicar migraciones | En SQL Editor: `select public.inicializar_usuario(id) from auth.users where email = 'oamoreno31@gmail.com';` |
-| Entras y te devuelve a /login con "no tiene acceso" | El correo no está en `ALLOWED_EMAILS` | Corrige la variable y redeploy |
+| Entras y te devuelve a /login con "no tiene acceso" | El usuario no tiene fila en `perfiles` | Revisa que las migraciones estén aplicadas |
+| Un usuario ve "Tu cuenta está suspendida" | Está bloqueado | Usuarios → Desbloquear |
+| Un usuario bloqueado ve "Correo o contraseña incorrectos" | Es a propósito: el login no revela qué cuentas existen | Usuarios → Desbloquear |
+| "El enlace expiró o ya se usó" al crear la contraseña | Pasó más de 1 hora o se pidió otro después | Usuarios → Correo de recuperación |
 | `pnpm db:start` falla | Docker Desktop cerrado | Ábrelo y reintenta |
 | El enlace mágico lleva a localhost en producción | Site URL de Supabase mal configurada | Paso 6.3 |

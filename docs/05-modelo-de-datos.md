@@ -205,14 +205,14 @@ id · user_id · entidad · entidad_id · accion · antes jsonb · despues jsonb
 | Objeto | Descripción |
 |---|---|
 | `perfiles` | Uno por usuario de Auth: rol (`superadmin` \| `usuario`, un solo superadmin) y estado (`activo` \| `bloqueado`). El usuario lee el suyo, sin el motivo de bloqueo. |
-| `solicitudes_registro` | Solicitudes de acceso. Solo las escribe el servidor; una en curso por correo. |
+| `solicitudes_registro` | **Sin uso** (F7.2 descartó el registro público). Solicitudes de acceso. Solo las escribe el servidor; una en curso por correo. |
 | `admin_bitacora` | Acciones del superadmin. Solo inserción: nadie la edita ni la borra. |
 | `parametros_sistema` | Una fila; `max_usuarios` (10). |
 | `cuenta_activa()` / `es_superadmin()` | Estado y rol de la sesión. |
 | `actualizar_mi_perfil(nombre, celular, ciudad)` | Datos propios. |
 | `admin_listar_solicitudes`, `admin_listar_usuarios`, `admin_resumen`, `admin_listar_bitacora` | Solo superadmin; solo datos de registro y estado. |
-| `admin_cambiar_estado(user, estado, motivo)` | Bloquea o desbloquea y lo registra en la bitácora. |
-| `admin_registrar(…)`, `usuarios_activos()` | Solo `service_role` (servidor y cron). |
+| `admin_cambiar_estado(user, estado, motivo)` | Bloquea o desbloquea y lo registra en la bitácora. Altas y desbloqueos respetan `parametros_sistema.max_usuarios` (trigger en `perfiles`). |
+| `admin_registrar(…)`, `admin_completar_alta(…)`, `usuarios_activos()` | Solo `service_role` (servidor y cron). |
 
 ## 6. Triggers
 

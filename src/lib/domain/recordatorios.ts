@@ -16,7 +16,7 @@ export type ObligacionRecordatorio = {
 
 export type Correo = { asunto: string; html: string; texto: string };
 
-const escapar = (s: string) =>
+export const escapar = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Monto a mostrar: lo pendiente; si la obligación es variable sin monto, "por definir". */

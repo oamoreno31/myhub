@@ -6,7 +6,8 @@ import type { Database } from "@/types/database";
 
 /**
  * Cliente con la llave secreta: SALTA RLS.
- * Uso exclusivo en rutas /api/cron/* protegidas con CRON_SECRET.
+ * Uso exclusivo en rutas /api/cron/* protegidas con CRON_SECRET y en src/actions/admin.ts, que
+ * comprueba antes el rol de superadmin con la sesión y solo toca cuentas de Auth y perfiles.
  * Nunca importarlo desde páginas, componentes ni server actions de usuario.
  */
 export function createAdminClient() {

@@ -591,6 +591,43 @@ export const registrarAtajoSchema = z.object({
 export type ContextoAtajo = z.infer<typeof contextoAtajoSchema>;
 export type RegistrarAtajo = z.infer<typeof registrarAtajoSchema>;
 
+// ── Cuentas de usuario (F7) ────────────────────────────────────────────────
+
+export const usuarioNuevoSchema = z.object({
+  nombre: z.string({ message: "Escribe el nombre" }).trim().min(1, "Escribe el nombre").max(80, "Máximo 80 caracteres"),
+  email: z
+    .string({ message: "Escribe el correo" })
+    .trim()
+    .toLowerCase()
+    .max(254, "Correo demasiado largo")
+    .pipe(z.email("Escribe un correo válido")),
+  celular: textoOpcional(20),
+  ciudad: textoOpcional(60),
+});
+
+export const bloqueoSchema = z.object({
+  user_id: uuid,
+  motivo: z
+    .string({ message: "Escribe el motivo" })
+    .trim()
+    .min(1, "Escribe el motivo")
+    .max(300, "Máximo 300 caracteres"),
+});
+
+export const MIN_CONTRASENA = 10;
+
+export const contrasenaNuevaSchema = z
+  .object({
+    token_hash: z.string({ message: "Enlace inválido" }).min(1, "Enlace inválido").max(200, "Enlace inválido"),
+    // 72 es el máximo que admite Supabase Auth (bcrypt), en bytes.
+    password: z
+      .string({ message: "Escribe la contraseña" })
+      .min(MIN_CONTRASENA, `Mínimo ${MIN_CONTRASENA} caracteres`)
+      .refine((v) => new TextEncoder().encode(v).length <= 72, "Demasiado larga"),
+    confirmacion: z.string({ message: "Repite la contraseña" }),
+  })
+  .refine((d) => d.password === d.confirmacion, { path: ["confirmacion"], message: "Las contraseñas no coinciden" });
+
 export type ErroresCampo = Record<string, string>;
 
 /** Primer mensaje por campo, listo para pintar bajo cada input. */

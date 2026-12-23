@@ -1609,6 +1609,9 @@ isOneToOne: false
 "admin_cambiar_estado":
 { Args: { "p_estado": Database["public"]['Enums']["estado_cuenta"],"p_motivo"?: string,"p_user": string }; Returns: boolean
                            },
+"admin_completar_alta":
+{ Args: { "p_admin": string,"p_celular"?: string,"p_ciudad"?: string,"p_nombre": string,"p_user": string }; Returns: undefined
+                           },
 "admin_listar_bitacora":
 { Args: { "p_user"?: string }; Returns: {
               "accion": string,"admin_id": string,"creado_en": string,"detalle": Json,"id": string,"objetivo_solicitud_id": string,"objetivo_user_id": string
