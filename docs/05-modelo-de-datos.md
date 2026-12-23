@@ -200,6 +200,20 @@ id · user_id · entidad · entidad_id · accion · antes jsonb · despues jsonb
 
 > Los buckets y sus políticas se crean en la migración `20261002000100_complementos.sql` solo si existe el esquema `storage` de Supabase (en las pruebas con PGlite se omiten).
 
+### 5.2 Multiusuario (F7.1)
+
+| Objeto | Descripción |
+|---|---|
+| `perfiles` | Uno por usuario de Auth: rol (`superadmin` \| `usuario`, un solo superadmin) y estado (`activo` \| `bloqueado`). El usuario lee el suyo, sin el motivo de bloqueo. |
+| `solicitudes_registro` | Solicitudes de acceso. Solo las escribe el servidor; una en curso por correo. |
+| `admin_bitacora` | Acciones del superadmin. Solo inserción: nadie la edita ni la borra. |
+| `parametros_sistema` | Una fila; `max_usuarios` (10). |
+| `cuenta_activa()` / `es_superadmin()` | Estado y rol de la sesión. |
+| `actualizar_mi_perfil(nombre, celular, ciudad)` | Datos propios. |
+| `admin_listar_solicitudes`, `admin_listar_usuarios`, `admin_resumen`, `admin_listar_bitacora` | Solo superadmin; solo datos de registro y estado. |
+| `admin_cambiar_estado(user, estado, motivo)` | Bloquea o desbloquea y lo registra en la bitácora. |
+| `admin_registrar(…)`, `usuarios_activos()` | Solo `service_role` (servidor y cron). |
+
 ## 6. Triggers
 
 | Trigger | Tabla | Acción |
@@ -218,6 +232,13 @@ alter table <tabla> enable row level security;
 create policy "propietario" on <tabla>
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 ```
+**Desde F7.1**, toda tabla con `user_id` lleva además la política restrictiva de cuenta activa (se combina con `AND`):
+```sql
+create policy cuenta_activa on <tabla> as restrictive for all to authenticated
+  using ((select public.cuenta_activa())) with check ((select public.cuenta_activa()));
+```
+Las funciones `security definer` que llama una sesión no pasan por RLS: deben empezar con `perform public._exigir_cuenta_activa();`. `tests/db/aislamiento.test.ts` falla si una tabla, vista o función nueva lo olvida.
+
 Storage `comprobantes`: `bucket_id = 'comprobantes' and (storage.foldername(name))[1] = auth.uid()::text`.
 
 ## 8. Datos semilla (`seed.sql`)

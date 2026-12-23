@@ -18,7 +18,7 @@ type Paso = { ok: boolean; [k: string]: unknown };
  * demás siguen y el resultado lo reporta.
  * 1. Mantiene activo el proyecto gratuito de Supabase y asegura el mes en curso (idempotente).
  * 2. Correo de recordatorios: vencidas y lo que vence en ≤ 3 días (si hay RESEND_API_KEY).
- * 3. Domingos: respaldo JSON de cada usuario en Storage (retención 8 semanas).
+ * 3. Domingos: respaldo JSON de cada usuario activo en Storage (retención 8 semanas).
  *    `?respaldo=1` lo fuerza cualquier día (para probar).
  * 4. Purga la bitácora técnica de los Atajos de iPhone (> 30 días).
  */
@@ -70,7 +70,7 @@ export async function GET(request: Request) {
   // 3. Respaldo dominical
   if (esDomingo(hoy) || url.searchParams.get("respaldo") === "1") {
     try {
-      const { data: usuarios, error } = await admin.from("parametros").select("user_id");
+      const { data: usuarios, error } = await admin.rpc("usuarios_activos");
       if (error) throw new Error(error.message);
       const hechos = [];
       for (const u of usuarios ?? []) hechos.push(await respaldarUsuario(admin, u.user_id, hoy));

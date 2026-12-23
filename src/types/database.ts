@@ -5,7 +5,59 @@ export type Database = {
   
   "public": {
           Tables: {
-            "alias_origen": {
+            "admin_bitacora": {
+                  Row: {
+                    "accion": string,"admin_id": string,"creado_en": string,"detalle": Json | null,"id": string,"objetivo_solicitud_id": string | null,"objetivo_user_id": string | null
+                  }
+                  Insert: {
+                    "accion": string,"admin_id": string,"creado_en"?: string,"detalle"?: Json | null,"id"?: string,"objetivo_solicitud_id"?: string | null,"objetivo_user_id"?: string | null
+                  }
+                  Update: {
+                    "accion"?: string,"admin_id"?: string,"creado_en"?: string,"detalle"?: Json | null,"id"?: string,"objetivo_solicitud_id"?: string | null,"objetivo_user_id"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"parametros_sistema": {
+                  Row: {
+                    "id": boolean,"max_usuarios": number,"updated_at": string
+                  }
+                  Insert: {
+                    "id"?: boolean,"max_usuarios"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "id"?: boolean,"max_usuarios"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"perfiles": {
+                  Row: {
+                    "aprobado_en": string | null,"aprobado_por": string | null,"bloqueado_en": string | null,"celular": string | null,"ciudad": string | null,"created_at": string,"estado": Database["public"]['Enums']["estado_cuenta"],"motivo_bloqueo": string | null,"nombre": string | null,"rol": Database["public"]['Enums']["rol_usuario"],"solicitud_id": string | null,"updated_at": string,"user_id": string
+                  }
+                  Insert: {
+                    "aprobado_en"?: string | null,"aprobado_por"?: string | null,"bloqueado_en"?: string | null,"celular"?: string | null,"ciudad"?: string | null,"created_at"?: string,"estado"?: Database["public"]['Enums']["estado_cuenta"],"motivo_bloqueo"?: string | null,"nombre"?: string | null,"rol"?: Database["public"]['Enums']["rol_usuario"],"solicitud_id"?: string | null,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "aprobado_en"?: string | null,"aprobado_por"?: string | null,"bloqueado_en"?: string | null,"celular"?: string | null,"ciudad"?: string | null,"created_at"?: string,"estado"?: Database["public"]['Enums']["estado_cuenta"],"motivo_bloqueo"?: string | null,"nombre"?: string | null,"rol"?: Database["public"]['Enums']["rol_usuario"],"solicitud_id"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"solicitudes_registro": {
+                  Row: {
+                    "acepto_en": string,"acepto_politica_version": string,"celular": string | null,"ciudad": string | null,"created_at": string,"email": string,"estado": Database["public"]['Enums']["estado_solicitud"],"id": string,"ip_hash": string | null,"motivo": string | null,"motivo_rechazo": string | null,"motivo_rechazo_visible": boolean,"nombre": string,"revisado_en": string | null,"revisado_por": string | null,"token_verificacion_hash": string | null,"updated_at": string,"user_agent": string | null,"user_id": string | null,"verificado_en": string | null
+                  }
+                  Insert: {
+                    "acepto_en"?: string,"acepto_politica_version": string,"celular"?: string | null,"ciudad"?: string | null,"created_at"?: string,"email": string,"estado"?: Database["public"]['Enums']["estado_solicitud"],"id"?: string,"ip_hash"?: string | null,"motivo"?: string | null,"motivo_rechazo"?: string | null,"motivo_rechazo_visible"?: boolean,"nombre": string,"revisado_en"?: string | null,"revisado_por"?: string | null,"token_verificacion_hash"?: string | null,"updated_at"?: string,"user_agent"?: string | null,"user_id"?: string | null,"verificado_en"?: string | null
+                  }
+                  Update: {
+                    "acepto_en"?: string,"acepto_politica_version"?: string,"celular"?: string | null,"ciudad"?: string | null,"created_at"?: string,"email"?: string,"estado"?: Database["public"]['Enums']["estado_solicitud"],"id"?: string,"ip_hash"?: string | null,"motivo"?: string | null,"motivo_rechazo"?: string | null,"motivo_rechazo_visible"?: boolean,"nombre"?: string,"revisado_en"?: string | null,"revisado_por"?: string | null,"token_verificacion_hash"?: string | null,"updated_at"?: string,"user_agent"?: string | null,"user_id"?: string | null,"verificado_en"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"alias_origen": {
                   Row: {
                     "created_at": string,"cuenta_id": string,"id": string,"tipo": string,"ultimo_uso": string,"updated_at": string,"user_id": string,"usos": number,"valor": string
                   }
@@ -1551,6 +1603,44 @@ isOneToOne: false
                 }
           }
           Functions: {
+"actualizar_mi_perfil":
+{ Args: { "p_celular"?: string,"p_ciudad"?: string,"p_nombre": string }; Returns: undefined
+                           },
+"admin_cambiar_estado":
+{ Args: { "p_estado": Database["public"]['Enums']["estado_cuenta"],"p_motivo"?: string,"p_user": string }; Returns: boolean
+                           },
+"admin_listar_bitacora":
+{ Args: { "p_user"?: string }; Returns: {
+              "accion": string,"admin_id": string,"creado_en": string,"detalle": Json,"id": string,"objetivo_solicitud_id": string,"objetivo_user_id": string
+            }[]
+                           },
+"admin_listar_solicitudes":
+{ Args: { "p_estado"?: Database["public"]['Enums']["estado_solicitud"] }; Returns: {
+              "celular": string,"ciudad": string,"created_at": string,"email": string,"estado": Database["public"]['Enums']["estado_solicitud"],"id": string,"motivo": string,"motivo_rechazo": string,"motivo_rechazo_visible": boolean,"nombre": string,"revisado_en": string,"user_id": string,"verificado_en": string
+            }[]
+                           },
+"admin_listar_usuarios":
+{ Args: { "p_texto"?: string }; Returns: {
+              "aprobado_en": string,"bloqueado_en": string,"celular": string,"ciudad": string,"created_at": string,"email": string,"estado": Database["public"]['Enums']["estado_cuenta"],"motivo_bloqueo": string,"nombre": string,"rol": Database["public"]['Enums']["rol_usuario"],"ultimo_ingreso": string,"user_id": string
+            }[]
+                           },
+"admin_registrar":
+{ Args: { "p_accion": string,"p_admin": string,"p_detalle"?: Json,"p_solicitud"?: string,"p_user"?: string }; Returns: string
+                           },
+"admin_resumen":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"cuenta_activa":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"es_superadmin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"usuarios_activos":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "user_id": string
+            }[]
+                           },
 "atajo_contexto":
 { Args: { "p_datos"?: Json,"p_token": string }; Returns: Json
                            },
@@ -1661,7 +1751,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "bolsa_503020": "necesidad"|"deseo"|"ahorro_deuda"|"no_aplica","estado_extracto": "pendiente"|"parcial"|"minimo_cubierto"|"pagado_total","estado_periodo": "abierto"|"cerrado","frecuencia": "mensual"|"bimestral"|"trimestral"|"semestral"|"anual","tipo_categoria": "ingreso"|"gasto","tipo_compra_tc": "compra"|"avance"|"devolucion"|"ajuste","tipo_cuenta": "ahorros"|"corriente"|"efectivo"|"billetera"|"tarjeta_credito"|"cooperativa"|"inversion","tipo_deuda": "banco"|"libranza"|"cooperativa"|"persona"|"otro","tipo_meta": "ahorro"|"fondo_emergencia"|"pagar_deuda"|"compra","tipo_movimiento": "ingreso"|"gasto"|"transferencia"|"pago_tc"|"pago_deuda"|"aporte"|"prestamo_otorgado"|"recuperacion_prestamo"|"desembolso_deuda"|"reembolso_devtopia","tipo_obligacion": "servicio"|"arriendo"|"telecom"|"tarjeta"|"deuda"|"cooperativa"|"seguridad_social"|"ingreso_esperado"|"ahorro"|"otro","tipo_pago_tc": "total"|"minimo"|"otro"|"inferior_minimo"
+            "bolsa_503020": "necesidad"|"deseo"|"ahorro_deuda"|"no_aplica","estado_cuenta": "activo"|"bloqueado","estado_extracto": "pendiente"|"parcial"|"minimo_cubierto"|"pagado_total","estado_solicitud": "sin_verificar"|"pendiente"|"aprobada"|"rechazada"|"expirada","rol_usuario": "superadmin"|"usuario","estado_periodo": "abierto"|"cerrado","frecuencia": "mensual"|"bimestral"|"trimestral"|"semestral"|"anual","tipo_categoria": "ingreso"|"gasto","tipo_compra_tc": "compra"|"avance"|"devolucion"|"ajuste","tipo_cuenta": "ahorros"|"corriente"|"efectivo"|"billetera"|"tarjeta_credito"|"cooperativa"|"inversion","tipo_deuda": "banco"|"libranza"|"cooperativa"|"persona"|"otro","tipo_meta": "ahorro"|"fondo_emergencia"|"pagar_deuda"|"compra","tipo_movimiento": "ingreso"|"gasto"|"transferencia"|"pago_tc"|"pago_deuda"|"aporte"|"prestamo_otorgado"|"recuperacion_prestamo"|"desembolso_deuda"|"reembolso_devtopia","tipo_obligacion": "servicio"|"arriendo"|"telecom"|"tarjeta"|"deuda"|"cooperativa"|"seguridad_social"|"ingreso_esperado"|"ahorro"|"otro","tipo_pago_tc": "total"|"minimo"|"otro"|"inferior_minimo"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1777,7 +1867,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "bolsa_503020": ["necesidad", "deseo", "ahorro_deuda", "no_aplica"],"estado_extracto": ["pendiente", "parcial", "minimo_cubierto", "pagado_total"],"estado_periodo": ["abierto", "cerrado"],"frecuencia": ["mensual", "bimestral", "trimestral", "semestral", "anual"],"tipo_categoria": ["ingreso", "gasto"],"tipo_compra_tc": ["compra", "avance", "devolucion", "ajuste"],"tipo_cuenta": ["ahorros", "corriente", "efectivo", "billetera", "tarjeta_credito", "cooperativa", "inversion"],"tipo_deuda": ["banco", "libranza", "cooperativa", "persona", "otro"],"tipo_meta": ["ahorro", "fondo_emergencia", "pagar_deuda", "compra"],"tipo_movimiento": ["ingreso", "gasto", "transferencia", "pago_tc", "pago_deuda", "aporte", "prestamo_otorgado", "recuperacion_prestamo", "desembolso_deuda", "reembolso_devtopia"],"tipo_obligacion": ["servicio", "arriendo", "telecom", "tarjeta", "deuda", "cooperativa", "seguridad_social", "ingreso_esperado", "ahorro", "otro"],"tipo_pago_tc": ["total", "minimo", "otro", "inferior_minimo"]
+            "bolsa_503020": ["necesidad", "deseo", "ahorro_deuda", "no_aplica"],"estado_cuenta": ["activo", "bloqueado"],"estado_extracto": ["pendiente", "parcial", "minimo_cubierto", "pagado_total"],"estado_solicitud": ["sin_verificar", "pendiente", "aprobada", "rechazada", "expirada"],"rol_usuario": ["superadmin", "usuario"],"estado_periodo": ["abierto", "cerrado"],"frecuencia": ["mensual", "bimestral", "trimestral", "semestral", "anual"],"tipo_categoria": ["ingreso", "gasto"],"tipo_compra_tc": ["compra", "avance", "devolucion", "ajuste"],"tipo_cuenta": ["ahorros", "corriente", "efectivo", "billetera", "tarjeta_credito", "cooperativa", "inversion"],"tipo_deuda": ["banco", "libranza", "cooperativa", "persona", "otro"],"tipo_meta": ["ahorro", "fondo_emergencia", "pagar_deuda", "compra"],"tipo_movimiento": ["ingreso", "gasto", "transferencia", "pago_tc", "pago_deuda", "aporte", "prestamo_otorgado", "recuperacion_prestamo", "desembolso_deuda", "reembolso_devtopia"],"tipo_obligacion": ["servicio", "arriendo", "telecom", "tarjeta", "deuda", "cooperativa", "seguridad_social", "ingreso_esperado", "ahorro", "otro"],"tipo_pago_tc": ["total", "minimo", "otro", "inferior_minimo"]
           }
         }
 } as const

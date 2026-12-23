@@ -1,7 +1,7 @@
 # 07 · Multiusuario: registro con aprobación y superadmin
 
 > Evaluación y plan para abrir Plata Clara a varias personas. Cada una ve **solo** su información; el superadmin aprueba, rechaza y bloquea cuentas **sin acceder a los datos financieros** de nadie.
-> Estado: **propuesta** (fase F7). Escrito el 23-nov-2026 sobre el código real de `myhub/` (migraciones F0–F6).
+> Estado: **en curso** (fase F7): F7.1 hecha en local, sin aplicar en producción. Escrito el 23-nov-2026 sobre el código real de `myhub/` (migraciones F0–F6).
 
 ---
 
@@ -240,14 +240,21 @@ Todas validan con Zod, verifican rol en servidor, escriben en `admin_bitacora` y
 
 ---
 
+## 10.1 Decisiones tomadas y cambios frente al diseño (23-dic-2026)
+
+- **Correo:** Resend, plan gratis (3 dominios, 100 correos/día, 3.000/mes). Dominio `plataclara.devtopiaws.com`, remitente `hola@plataclara.devtopiaws.com`. Reemplaza las menciones a `plata.devtopia.co`.
+- **Tope de usuarios activos:** 10 (`parametros_sistema.max_usuarios`).
+- Las funciones `security definer` existentes también exigen cuenta activa: la política restrictiva no las cubre y un bloqueado habría podido exportar su respaldo mientras su sesión siguiera vigente. Lo mismo para los tokens del iPhone (`PT403`).
+- El bloqueo se hace con `admin_cambiar_estado()` (estado + bitácora en una transacción); la Server Action de F7.4 agrega el ban en Auth y el correo.
+- El correo se guarda en `text` en minúsculas en lugar de `citext`. `ultimo_ingreso` se lee de `auth.users.last_sign_in_at`, sin duplicarlo.
+- En una instalación nueva, el primer usuario es el superadmin. `eliminar_mi_cuenta()` queda para F7.4.
+
 ## 11. Decisiones pendientes (con recomendación)
 
 | Decisión | Recomendación |
 |---|---|
 | ¿Quién es el Responsable del tratamiento: tú o Devtopia? | Tú como persona natural mientras sea uso entre conocidos; Devtopia si se vuelve producto. |
-| Dominio de correo | `plata.devtopia.co` |
 | ¿Mostrar el motivo de rechazo al usuario? | Opcional por solicitud (casilla), por defecto no |
-| Tope de usuarios activos | 25 al inicio |
 | ¿Espacios compartidos (pareja/hogar)? | Decidir antes de abrir el registro; si es probable, diseñar `espacio_id` desde F7.1 |
 | ¿Indexar `/registro` en buscadores? | No, mientras sea por invitación informal |
 
