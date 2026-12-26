@@ -519,7 +519,7 @@ export function PreferenciasForm({ metaAhorro, recordatorios }: { metaAhorro: nu
         />
       </Campo>
       <Casilla name="recordatorios_email" defaultChecked={recordatorios}>
-        Enviarme recordatorios de vencimiento por correo (se activa en la Fase 6)
+        Enviarme un correo a las 9 a. m. los días en que venza algo sin pagar
       </Casilla>
       <Button type="submit" disabled={pendiente} className="self-start">
         {pendiente ? <Loader2Icon className="animate-spin" /> : null} Guardar preferencias

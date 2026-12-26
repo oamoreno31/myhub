@@ -26,11 +26,13 @@ import { BotonConfirmar } from "@/components/formularios/boton-confirmar";
 import { HojaFormulario } from "@/components/formularios/hoja-formulario";
 import { MontoInput } from "@/components/formularios/monto-input";
 import { BotonGuardar, Linea, VistaPrevia } from "@/components/formularios/vista-previa";
+import { useEsSuperadmin } from "@/components/perfil/contexto-perfil";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ariaCampo, Campo } from "@/components/ui/campo";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Pestanas } from "@/components/ui/pestanas";
 import { Select } from "@/components/ui/select";
 import { useAccion } from "@/hooks/use-accion";
 import type { EstadoAccion } from "@/lib/acciones";
@@ -97,6 +99,7 @@ export function PantallaDeudas({
   hoy: string;
   inicial: { pestana?: Pestana; prestamo?: string; hoja?: "deuda" | "prestamo" | "abono" };
 }) {
+  const conDevtopia = useEsSuperadmin();
   const router = useRouter();
   const pathname = usePathname();
   const [pestana, setPestana] = useState<Pestana>(inicial.pestana ?? "debo");
@@ -163,7 +166,9 @@ export function PantallaDeudas({
   const PESTANAS: { clave: Pestana; etiqueta: string; conteo?: number }[] = [
     { clave: "debo", etiqueta: "Lo que debo", conteo: activas.length },
     { clave: "me-deben", etiqueta: "Me deben", conteo: porCobrar.length },
-    { clave: "devtopia", etiqueta: "Devtopia", conteo: reembolsos.pendientes.length },
+    ...(conDevtopia
+      ? [{ clave: "devtopia" as const, etiqueta: "Devtopia", conteo: reembolsos.pendientes.length }]
+      : []),
   ];
 
   return (
@@ -172,7 +177,9 @@ export function PantallaDeudas({
         <div className="flex flex-col gap-1">
           <h1 className="font-display text-3xl font-semibold">Deudas y préstamos</h1>
           <p className="text-sm text-muted-foreground">
-            Lo que debes, lo que te deben y lo que Devtopia te tiene que reembolsar.
+            {conDevtopia
+              ? "Lo que debes, lo que te deben y lo que Devtopia te tiene que reembolsar."
+              : "Lo que debes y lo que te deben."}
           </p>
         </div>
         {pestana === "debo" ? (
@@ -186,7 +193,7 @@ export function PantallaDeudas({
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className={cn("grid grid-cols-1 gap-3", conDevtopia ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
         <Resumen
           etiqueta="Debes (capital)"
           valor={formatearCOP(totalDeuda)}
@@ -198,38 +205,17 @@ export function PantallaDeudas({
           tono={vencidos > 0 ? "text-destructive" : "text-success"}
           detalle={vencidos > 0 ? `! ${vencidos} vencido${vencidos > 1 ? "s" : ""}` : `${porCobrar.length} préstamo(s)`}
         />
-        <Resumen
-          etiqueta="Devtopia te debe"
-          valor={formatearCOP(totalDevtopia)}
-          tono={totalDevtopia > 0 ? "text-warning" : undefined}
-          detalle={`${reembolsos.pendientes.length} gasto(s) por cobrar`}
-        />
+        {conDevtopia ? (
+          <Resumen
+            etiqueta="Devtopia te debe"
+            valor={formatearCOP(totalDevtopia)}
+            tono={totalDevtopia > 0 ? "text-warning" : undefined}
+            detalle={`${reembolsos.pendientes.length} gasto(s) por cobrar`}
+          />
+        ) : null}
       </div>
 
-      <div
-        role="tablist"
-        aria-label="Secciones de deudas"
-        className="flex gap-1 overflow-x-auto rounded-xl bg-secondary p-1"
-      >
-        {PESTANAS.map((p) => (
-          <button
-            key={p.clave}
-            type="button"
-            role="tab"
-            id={`tab-${p.clave}`}
-            aria-selected={pestana === p.clave}
-            aria-controls={`panel-${p.clave}`}
-            onClick={() => cambiarPestana(p.clave)}
-            className={cn(
-              "h-9 min-w-fit flex-1 rounded-lg px-3 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              pestana === p.clave ? "bg-card shadow-sm" : "text-muted-foreground",
-            )}
-          >
-            {p.etiqueta}
-            {p.conteo ? <span className="ml-1 text-xs opacity-70">{p.conteo}</span> : null}
-          </button>
-        ))}
-      </div>
+      <Pestanas etiqueta="Secciones de deudas" items={PESTANAS} valor={pestana} onCambio={cambiarPestana} />
 
       <div role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`tab-${pestana}`} className="flex flex-col gap-4">
         {pestana === "debo" ? (
@@ -343,7 +329,7 @@ export function PantallaDeudas({
           )
         ) : null}
 
-        {pestana === "devtopia" ? (
+        {pestana === "devtopia" && conDevtopia ? (
           <PanelDevtopia reembolsos={reembolsos} cuentas={cuentas} hoy={hoy} ejecutar={ejecutar} />
         ) : null}
       </div>

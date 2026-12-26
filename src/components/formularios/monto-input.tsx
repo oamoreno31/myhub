@@ -1,16 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { formatearCOP, parsearMontoCOP } from "@/lib/domain/dinero";
+import { montoParaCampo, parsearMontoCOP } from "@/lib/domain/dinero";
 import { cn } from "@/lib/utils";
 
-function formatear(valor: number | null) {
-  return valor === null ? "" : formatearCOP(valor).replace("$ ", "");
-}
-
 /**
- * Campo de monto en COP: teclado numérico en móvil, formatea con puntos de miles
- * al salir del campo y envía el texto (el servidor lo interpreta con parsearMontoCOP).
+ * Campo de monto en COP: teclado numérico en móvil, con centavos opcionales (coma o punto).
+ * En reposo muestra puntos de miles ("1.250,50"); al editar los quita ("1250,5"), así un punto
+ * escrito por la persona no se confunde con uno puesto por el formato. Envía el texto y el
+ * servidor lo interpreta con parsearMontoCOP.
  */
 export function MontoInput({
   name,
@@ -28,7 +26,7 @@ export function MontoInput({
 }) {
   const inicial =
     defaultValue === undefined || defaultValue === null || defaultValue === "" ? null : Number(defaultValue);
-  const [texto, setTexto] = useState(formatear(inicial));
+  const [texto, setTexto] = useState(montoParaCampo(inicial));
 
   return (
     <div className="relative">
@@ -54,10 +52,8 @@ export function MontoInput({
           setTexto(limpio);
           onValor?.(parsearMontoCOP(limpio));
         }}
-        onBlur={() => {
-          const n = parsearMontoCOP(texto);
-          setTexto(formatear(n));
-        }}
+        onFocus={() => setTexto((t) => montoParaCampo(parsearMontoCOP(t), true))}
+        onBlur={() => setTexto((t) => montoParaCampo(parsearMontoCOP(t)))}
         className={cn(
           "w-full min-w-0 rounded-lg border border-input bg-card pr-3 font-bold outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-invalid:border-destructive",
           grande ? "h-14 pl-8 text-2xl" : "h-11 pl-7 text-base md:text-sm",

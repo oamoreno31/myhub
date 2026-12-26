@@ -7,6 +7,7 @@ import { COLOR_OTRAS, COLORES_SERIE, MarcoGrafica } from "@/components/graficas/
 import { Columnas } from "@/components/graficas/columnas";
 import { Lineas } from "@/components/graficas/lineas";
 import { Segmentos } from "@/components/formularios/vista-previa";
+import { useEsSuperadmin } from "@/components/perfil/contexto-perfil";
 import type { ComercioMes, FilaCaja, ResumenMes } from "@/lib/analisis";
 import {
   compararConPromedio,
@@ -62,6 +63,7 @@ export function PantallaAnalisis({
   comercios: ComercioMes[];
   inicial: { vista: Vista; sinReembolsables: boolean };
 }) {
+  const conDevtopia = useEsSuperadmin();
   const router = useRouter();
   const pathname = usePathname();
   const [vista, setVista] = useState<Vista>(inicial.vista);
@@ -142,18 +144,20 @@ export function PantallaAnalisis({
             }}
           />
         </div>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold">
-          <input
-            type="checkbox"
-            className="size-5 accent-[var(--primary)]"
-            checked={!sinReembolsables}
-            onChange={(e) => {
-              setSinReembolsables(!e.target.checked);
-              actualizarUrl(vista, !e.target.checked);
-            }}
-          />
-          Incluir gastos reembolsables por Devtopia
-        </label>
+        {conDevtopia ? (
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold">
+            <input
+              type="checkbox"
+              className="size-5 accent-[var(--primary)]"
+              checked={!sinReembolsables}
+              onChange={(e) => {
+                setSinReembolsables(!e.target.checked);
+                actualizarUrl(vista, !e.target.checked);
+              }}
+            />
+            Incluir gastos reembolsables por Devtopia
+          </label>
+        ) : null}
       </div>
 
       {!hayDatos ? (
@@ -208,7 +212,7 @@ export function PantallaAnalisis({
                     detalle:
                       cmp && cmp.promedio > 0 ? (
                         <>
-                          <Variacion valor={cmp.variacion} /> · promedio {formatearCOP(cmp.promedio)}
+                          <Variacion valor={cmp.variacion} /> · promedio {formatearCOP(cmp.promedio, { entero: true })}
                         </>
                       ) : undefined,
                   };
@@ -275,7 +279,7 @@ export function PantallaAnalisis({
                           <td className="max-w-[12rem] truncate py-2 pr-2">{c.nombre}</td>
                           <td className="py-2 pr-2 text-right tabular-nums">{formatearCOP(c.actual)}</td>
                           <td className="py-2 pr-2 text-right text-muted-foreground tabular-nums">
-                            {formatearCOP(c.promedio)}
+                            {formatearCOP(c.promedio, { entero: true })}
                           </td>
                           <td className="py-2 text-right text-xs whitespace-nowrap">
                             {c.variacion === null ? (
@@ -328,8 +332,8 @@ export function PantallaAnalisis({
                   />
                   {reparto.sinClasificar > 0 ? (
                     <p className="text-xs text-muted-foreground">
-                      {formatearCOP(reparto.sinClasificar)} en categorías sin bolsa (p. ej. Devtopia u “Otro”). Puedes
-                      clasificarlas en Configuración → Categorías.
+                      {formatearCOP(reparto.sinClasificar)} en categorías sin bolsa (p. ej.{" "}
+                      {conDevtopia ? "Devtopia u " : ""}“Otro”). Puedes clasificarlas en Configuración → Categorías.
                     </p>
                   ) : null}
                 </div>

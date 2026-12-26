@@ -3,6 +3,7 @@ import { ETIQUETA_TIPO_MOVIMIENTO, type Tabla } from "@/lib/domain/exportacion";
 import { ESTADOS, estadoObligacion, type ObligacionMes } from "@/lib/domain/obligaciones";
 import { primerDiaDelPeriodo, type PeriodoId } from "@/lib/domain/periodos";
 import { ETIQUETA_TIPO_COMPRA, type TipoCompra } from "@/lib/domain/tarjetas";
+import { obtenerPerfil } from "@/lib/perfil";
 import { createClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -27,6 +28,8 @@ const categoria = (padre: string | null | undefined, hoja: string | null | undef
 /** Movimientos de cuenta y compras con tarjeta del rango, en tablas listas para CSV o Excel. */
 export async function tablasExportacion(desde: PeriodoId, hasta: PeriodoId, hoy: string): Promise<Tabla[]> {
   const supabase: Supabase = await createClient();
+  // Los gastos reembolsables (Devtopia) son solo del superadmin.
+  const conDevtopia = (await obtenerPerfil())?.rol === "superadmin";
   const d = primerDiaDelPeriodo(desde);
   const h = primerDiaDelPeriodo(hasta);
   const [movs, compras, oblig, resumen] = await Promise.all([
@@ -78,7 +81,7 @@ export async function tablasExportacion(desde: PeriodoId, hasta: PeriodoId, hoy:
       { clave: "obligacion", titulo: "Obligación" },
       { clave: "monto", titulo: "Monto", tipo: "pesos" },
       { clave: "cuotas", titulo: "Cuotas", tipo: "numero" },
-      { clave: "reembolsable", titulo: "Reembolsable Devtopia" },
+      ...(conDevtopia ? [{ clave: "reembolsable", titulo: "Reembolsable Devtopia" }] : []),
       { clave: "comprobante", titulo: "Comprobante" },
     ],
     filas: [
@@ -162,7 +165,7 @@ export async function tablasExportacion(desde: PeriodoId, hasta: PeriodoId, hoy:
       { clave: "gastos", titulo: "Gastos (consumo)", tipo: "pesos" },
       { clave: "salidas", titulo: "Salidas de caja", tipo: "pesos" },
       { clave: "balance", titulo: "Ingresos − gastos", tipo: "pesos" },
-      { clave: "reembolsables", titulo: "Gastos reembolsables", tipo: "pesos" },
+      ...(conDevtopia ? [{ clave: "reembolsables", titulo: "Gastos reembolsables", tipo: "pesos" as const }] : []),
       { clave: "oblig", titulo: "Obligaciones pagadas" },
     ],
     filas: (resumen.data ?? []).map((r) => ({

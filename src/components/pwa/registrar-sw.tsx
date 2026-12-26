@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import "./instalacion";
 
 /** Registra el service worker (solo en producción, para no interferir con el modo de desarrollo). */
 export function RegistrarSW() {

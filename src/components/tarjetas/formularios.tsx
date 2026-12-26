@@ -6,6 +6,7 @@ import { guardarCompra, guardarExtracto, guardarPago, guardarTarjeta } from "@/a
 import { CampoComprobante } from "@/components/formularios/campo-comprobante";
 import { MontoInput } from "@/components/formularios/monto-input";
 import { BotonGuardar, Linea, Segmentos, VistaPrevia } from "@/components/formularios/vista-previa";
+import { useEsSuperadmin } from "@/components/perfil/contexto-perfil";
 import { Button } from "@/components/ui/button";
 import { ariaCampo, Campo, Casilla } from "@/components/ui/campo";
 import { Input } from "@/components/ui/input";
@@ -264,6 +265,7 @@ export function CompraForm({
   hoy: string;
   onGuardado?: () => void;
 }) {
+  const conDevtopia = useEsSuperadmin();
   const { onSubmit, pendiente, errores } = useAccion(guardarCompra, () => onGuardado?.());
   const [idTarjeta, setIdTarjeta] = useState(compra?.tarjeta_id ?? tarjetaId ?? tarjetas[0]?.id ?? "");
   const [tipo, setTipo] = useState<TipoCompra>(compra?.tipo ?? "compra");
@@ -510,9 +512,11 @@ export function CompraForm({
             />
           </Campo>
           <div className="flex flex-col">
-            <Casilla name="reembolsable" defaultChecked={compra?.reembolsable}>
-              Reembolsable por Devtopia
-            </Casilla>
+            {conDevtopia ? (
+              <Casilla name="reembolsable" defaultChecked={compra?.reembolsable}>
+                Reembolsable por Devtopia
+              </Casilla>
+            ) : null}
             <Casilla checked={moneda === "USD"} onChange={(e) => setMoneda(e.target.checked ? "USD" : "COP")}>
               Compra en dólares
             </Casilla>

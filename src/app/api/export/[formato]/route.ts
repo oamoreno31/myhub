@@ -21,7 +21,7 @@ async function libro(tablas: Tabla[]) {
       width: c.tipo === "pesos" ? 16 : c.tipo === "fecha" ? 12 : Math.min(Math.max(c.titulo.length + 4, 12), 40),
       style:
         c.tipo === "pesos"
-          ? { numFmt: '"$" #,##0;[Red]-"$" #,##0' }
+          ? { numFmt: '"$" #,##0.00;[Red]-"$" #,##0.00' }
           : c.tipo === "fecha"
             ? { numFmt: "dd/mm/yyyy" }
             : {},

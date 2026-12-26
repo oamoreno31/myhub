@@ -196,7 +196,7 @@ describe("respaldo JSON", () => {
 });
 
 describe("recordatorios del correo diario", () => {
-  it("lista lo vencido o por vencer (≤ 3 días) sin pagar, por usuario con recordatorios activos", async () => {
+  it("lista lo que vence ese día sin pagar, por usuario con recordatorios activos", async () => {
     await db.query(
       `insert into obligaciones (nombre, tipo, categoria_id, monto_estimado, dia_vencimiento, fecha_inicio, cuenta_default_id)
        values ('Internet', 'telecom', $1, 100000, 5, '2026-09-01', $2), ('Agua', 'servicio', $3, 80000, 25, '2026-09-01', $2)`,
@@ -206,18 +206,18 @@ describe("recordatorios del correo diario", () => {
     await db.exec("reset role; set role service_role;");
     const filas = (
       await db.query<{ email: string; obligaciones: { nombre: string; vence: string; pendiente: number }[] }>(
-        "select email, obligaciones from recordatorios_hoy('2026-09-03')",
+        "select email, obligaciones from recordatorios_hoy('2026-09-05')",
       )
     ).rows;
     expect(filas).toHaveLength(1);
     expect(filas[0].email).toBe("oamoreno31@gmail.com");
-    // Internet vence el 5 (≤ 3 días); Agua (25) todavía no
+    // Internet vence el 5; Agua (25) todavía no
     expect(filas[0].obligaciones.map((o) => [o.nombre, o.vence])).toEqual([["Internet", "2026-09-05"]]);
 
     await db.exec("reset role;");
     await db.query("update parametros set recordatorios_email = false where user_id = $1", [OMAR]);
     await db.exec("set role service_role;");
-    expect((await db.query("select * from recordatorios_hoy('2026-09-03')")).rows).toHaveLength(0);
+    expect((await db.query("select * from recordatorios_hoy('2026-09-05')")).rows).toHaveLength(0);
     await comoUsuario(db, OMAR);
     await expect(db.query("select * from recordatorios_hoy('2026-09-03')")).rejects.toThrow();
   });

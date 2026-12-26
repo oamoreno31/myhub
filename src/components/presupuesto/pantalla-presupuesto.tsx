@@ -7,6 +7,7 @@ import { guardarPresupuesto } from "@/actions/presupuesto";
 import { Medidor, pct } from "@/components/analisis/piezas";
 import { MontoInput } from "@/components/formularios/monto-input";
 import { BotonGuardar, Linea, VistaPrevia } from "@/components/formularios/vista-previa";
+import { useEsSuperadmin } from "@/components/perfil/contexto-perfil";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -74,6 +75,7 @@ export function PantallaPresupuesto({
   ingresoPromedio: number;
   propuesta: Propuesta503020 | null;
 }) {
+  const conDevtopia = useEsSuperadmin();
   const guardado = useMemo(() => aMontos(lineas), [lineas]);
   const [montos, setMontos] = useState<Montos>(guardado);
   // Los MontoInput no son controlados: al cambiar todo de golpe se remontan con otra "versión".
@@ -206,7 +208,8 @@ export function PantallaPresupuesto({
             : origen === "plantilla"
               ? "usando tu plantilla (guárdalo para ajustarlo solo en este mes)."
               : "aún sin presupuesto."}{" "}
-          Se compara con tu consumo del mes (compras con tarjeta incluidas, sin gastos reembolsables por Devtopia).
+          Se compara con tu consumo del mes (compras con tarjeta incluidas
+          {conDevtopia ? ", sin gastos reembolsables por Devtopia" : ""}).
         </p>
       </div>
 
@@ -346,8 +349,8 @@ export function PantallaPresupuesto({
             <AlertDialogTitle>Propuesta 50/30/20</AlertDialogTitle>
             <AlertDialogDescription>
               Parte de tu gasto promedio de los últimos 3 meses y de tu ingreso promedio de{" "}
-              {formatearCOP(ingresoPromedio)}. Si una bolsa se pasa de su meta, se recorta en proporción; si no, se deja
-              igual. Revisa y ajusta antes de guardar.
+              {formatearCOP(ingresoPromedio, { entero: true })}. Si una bolsa se pasa de su meta, se recorta en
+              proporción; si no, se deja igual. Revisa y ajusta antes de guardar.
             </AlertDialogDescription>
             <Desplazable etiqueta="Tabla de la propuesta por bolsa">
               <table className="w-full text-sm">
@@ -373,7 +376,7 @@ export function PantallaPresupuesto({
                         <td className="py-2 pr-2">{nombre}</td>
                         <td className="py-2 pr-2 text-right tabular-nums">{formatearCOP(x.meta)}</td>
                         <td className="py-2 pr-2 text-right text-muted-foreground tabular-nums">
-                          {formatearCOP(x.promedio)}
+                          {formatearCOP(x.promedio, { entero: true })}
                         </td>
                         <td className="py-2 text-right font-semibold tabular-nums">
                           {formatearCOP(x.propuesto)}

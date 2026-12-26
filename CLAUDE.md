@@ -25,7 +25,7 @@ Next.js 16.3 (App Router, Turbopack por defecto) · React 19.2 · TypeScript 5.9
 ## Reglas de implementación
 
 1. **Lógica financiera pura** en `src/lib/domain/*` sin dependencias de React ni Supabase, con pruebas Vitest al lado (`*.test.ts`). Si existe espejo en SQL (`recalcular_tarjeta`), mantener la prueba de contrato.
-2. **Dinero:** BD `numeric(14,2)`; en TS operar en centavos enteros (`lib/domain/dinero.ts`), nunca sumar floats. Mostrar siempre con `formatearCOP()`.
+2. **Dinero:** BD `numeric(14,2)`; en TS operar en centavos enteros (`lib/domain/dinero.ts`), nunca sumar floats. Mostrar siempre con `formatearCOP()` (centavos solo si existen; `{ entero: true }` para promedios y estimados).
 3. **Fechas:** columnas `date` para hechos contables; periodos "YYYY-MM" con `lib/domain/periodos.ts` (zona Bogotá explícita).
 4. **Lecturas** desde tablas/vistas en Server Components con `lib/supabase/server.ts`; **escrituras** con Server Actions en `src/actions/*` validadas con Zod; luego `revalidatePath`.
 5. **RLS en toda tabla nueva** (política `propietario` + `grant` explícito a `authenticated`, `revoke` a `anon`). `user_id default auth.uid()`. El cliente admin (`lib/supabase/admin.ts`) solo en `/api/cron/*` y `src/actions/admin.ts` (después de comprobar `es_superadmin()`).

@@ -22,6 +22,7 @@ import { HojaFormulario } from "@/components/formularios/hoja-formulario";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Pestanas } from "@/components/ui/pestanas";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -188,35 +189,16 @@ export function DetalleDeudaPantalla({
         </button>
       ) : null}
 
-      <div
-        role="tablist"
-        aria-label="Secciones de la deuda"
-        className="flex gap-1 overflow-x-auto rounded-xl bg-secondary p-1"
-      >
-        {(
-          [
-            ["resumen", "Resumen"],
-            ["proyeccion", "Proyección"],
-            ["pagos", `Pagos${pagos.length ? ` ${pagos.length}` : ""}`],
-          ] as const
-        ).map(([clave, etiqueta]) => (
-          <button
-            key={clave}
-            type="button"
-            role="tab"
-            id={`tab-${clave}`}
-            aria-selected={pestana === clave}
-            aria-controls={`panel-${clave}`}
-            onClick={() => setPestana(clave)}
-            className={cn(
-              "h-9 min-w-fit flex-1 rounded-lg px-3 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              pestana === clave ? "bg-card shadow-sm" : "text-muted-foreground",
-            )}
-          >
-            {etiqueta}
-          </button>
-        ))}
-      </div>
+      <Pestanas
+        etiqueta="Secciones de la deuda"
+        items={[
+          { clave: "resumen", etiqueta: "Resumen" },
+          { clave: "proyeccion", etiqueta: "Proyección" },
+          { clave: "pagos", etiqueta: "Pagos", conteo: pagos.length },
+        ]}
+        valor={pestana}
+        onCambio={setPestana}
+      />
 
       <div role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`tab-${pestana}`} className="flex flex-col gap-4">
         {pestana === "resumen" ? (

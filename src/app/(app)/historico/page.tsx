@@ -21,6 +21,7 @@ import { formatearCOP } from "@/lib/domain/dinero";
 import { desplazarPeriodo, nombreCortoPeriodo, nombrePeriodo } from "@/lib/domain/periodos";
 import { obtenerPeriodoActual, obtenerPeriodoSeleccionado } from "@/lib/periodo-seleccionado";
 import { calcularIndicadores, calcularScore, LECTURAS } from "@/lib/domain/salud";
+import { obtenerPerfil } from "@/lib/perfil";
 import { obtenerFotosSalud, obtenerParametrosSalud } from "@/lib/salud";
 
 export const metadata: Metadata = { title: "Histórico" };
@@ -119,6 +120,8 @@ export default async function HistoricoPage({ searchParams }: PageProps<"/histor
     return <Variacion valor={variacion(a, b)} subirEsBueno={f.subirEsBueno} />;
   };
 
+  const esSuperadmin = (await obtenerPerfil())?.rol === "superadmin";
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -137,7 +140,11 @@ export default async function HistoricoPage({ searchParams }: PageProps<"/histor
         <Indicador
           etiqueta="Te deben"
           valor={formatearCOP(patrimonio.por_cobrar + patrimonio.devtopia)}
-          detalle={`Préstamos ${formatearCOP(patrimonio.por_cobrar)} · Devtopia ${formatearCOP(patrimonio.devtopia)}`}
+          detalle={
+            esSuperadmin
+              ? `Préstamos ${formatearCOP(patrimonio.por_cobrar)} · Devtopia ${formatearCOP(patrimonio.devtopia)}`
+              : "Préstamos que hiciste"
+          }
         />
         <Indicador
           etiqueta="Debes"
@@ -300,7 +307,7 @@ export default async function HistoricoPage({ searchParams }: PageProps<"/histor
           descripcion={
             elegida
               ? conPago.length
-                ? `Pagas en promedio ${formatearCOP(promedioPagado)} (${conPago.length} ${conPago.length === 1 ? "mes" : "meses"} con pago).`
+                ? `Pagas en promedio ${formatearCOP(promedioPagado, { entero: true })} (${conPago.length} ${conPago.length === 1 ? "mes" : "meses"} con pago).`
                 : "Aún no hay pagos registrados para esta obligación."
               : "Crea obligaciones en Configuración para ver su historial."
           }

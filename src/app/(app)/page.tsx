@@ -13,6 +13,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EncabezadoPagina } from "@/components/layout/encabezado-pagina";
+import { AvisoInstalar } from "@/components/pwa/instalar-app";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -255,6 +256,8 @@ export default async function InicioPage() {
         titulo="Inicio"
         descripcion={`Resumen de ${nombrePeriodo(periodo)}${periodo === actual ? " · mes en curso" : ""}`}
       />
+
+      <AvisoInstalar />
 
       {bienvenida ? (
         <Card className="flex-col items-start gap-3 border-primary bg-accent sm:flex-row sm:items-center">

@@ -8,21 +8,33 @@ describe("correo de recordatorios", () => {
     { nombre: "Agua", vence: "2026-10-02", pendiente: 0, esperado: 0, tarjeta: false },
   ];
 
-  it("resume vencidas, hoy y próximas con el total pendiente", () => {
+  it("solo incluye lo que vence hoy, con su total", () => {
     const c = armarCorreoRecordatorio({ obligaciones, hoy: "2026-09-30", urlApp: "https://plata.example.com" })!;
-    expect(c.asunto).toBe("Plata Clara: 1 vencida, 1 vence hoy, 1 en los próximos días · $ 335.000");
-    expect(c.html).toContain("Internet &lt;Claro&gt;");
-    expect(c.html).toContain("! Vencida hace 2 días");
+    expect(c.asunto).toBe("Plata Clara: hoy vence Pago Visa · $ 240.000");
     expect(c.html).toContain("(pago mínimo)");
     expect(c.html).toContain("https://plata.example.com/mes");
-    expect(c.texto).toContain("- Agua: monto por definir · vence en 2 días");
+    expect(c.html).not.toContain("Internet");
+    expect(c.texto).not.toContain("Agua");
   });
 
-  it("sin nada que avisar no hay correo; sin URL no hay botón", () => {
-    expect(armarCorreoRecordatorio({ obligaciones: [], hoy: "2026-09-30", urlApp: null })).toBeNull();
-    const c = armarCorreoRecordatorio({ obligaciones: obligaciones.slice(1, 2), hoy: "2026-09-30", urlApp: null })!;
+  it("varios pagos el mismo día: cuenta, suma con centavos y escapa los nombres", () => {
+    const c = armarCorreoRecordatorio({
+      obligaciones: [
+        { ...obligaciones[0], pendiente: 95000.1 },
+        { ...obligaciones[0], nombre: "Agua", pendiente: 40000.2 },
+      ],
+      hoy: "2026-09-28",
+      urlApp: null,
+    })!;
+    expect(c.asunto).toBe("Plata Clara: hoy vencen 2 pagos · $ 135.000,30");
+    expect(c.html).toContain("Internet &lt;Claro&gt;");
     expect(c.html).not.toContain("<a href");
-    expect(c.asunto).toBe("Plata Clara: 1 vence hoy · $ 240.000");
+  });
+
+  it("si nada vence hoy no hay correo; sin monto lo dice", () => {
+    expect(armarCorreoRecordatorio({ obligaciones, hoy: "2026-09-29", urlApp: null })).toBeNull();
+    const c = armarCorreoRecordatorio({ obligaciones, hoy: "2026-10-02", urlApp: null })!;
+    expect(c.asunto).toBe("Plata Clara: hoy vence Agua · monto por definir");
   });
 });
 

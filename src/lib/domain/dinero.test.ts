@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { aCentavos, aPesos, formatearCOP, parsearMontoCOP, sumar } from "./dinero";
+import { aCentavos, aPesos, formatearCOP, montoParaCampo, parsearMontoCOP, sumar } from "./dinero";
 
 describe("dinero", () => {
+  it("muestra los centavos solo cuando existen", () => {
+    expect(formatearCOP(1250.5)).toBe("$ 1.250,50");
+    expect(formatearCOP("45000.05")).toBe("$ 45.000,05");
+    expect(formatearCOP(-1250.75)).toBe("−$ 1.250,75");
+    expect(formatearCOP(0.1 + 0.2 - 0.3)).toBe("$ 0");
+    expect(formatearCOP(-0.001)).toBe("$ 0");
+    expect(formatearCOP(33333.333, { entero: true })).toBe("$ 33.333");
+  });
+
   it("formatea COP sin decimales y con punto de miles", () => {
     expect(formatearCOP(1250000)).toBe("$ 1.250.000");
     expect(formatearCOP("2948500.00")).toBe("$ 2.948.500");
@@ -26,6 +35,39 @@ describe("dinero", () => {
     expect(parsearMontoCOP("1250000,50")).toBe(1250000.5);
     expect(parsearMontoCOP("")).toBeNull();
     expect(parsearMontoCOP("abc")).toBeNull();
+  });
+
+  it.each([
+    ["1.250,50", 1250.5],
+    ["1250,5", 1250.5],
+    ["1250.50", 1250.5],
+    ["1250.5", 1250.5],
+    ["1,250.50", 1250.5],
+    ["1.250.000,75", 1250000.75],
+    ["1,250,000.75", 1250000.75],
+    ["$ 45.000", 45000],
+    ["45,000", 45000],
+    ["45.", 45],
+    ["45,", 45],
+    ["0,5", 0.5],
+    [",5", 0.5],
+    ["0,125", 0.13],
+    ["10,999", 10999],
+    ["1250,505", 1250.51],
+    ["-1.250,50", -1250.5],
+    ["1.250", 1250],
+  ])("acepta coma o punto como decimal: %s", (texto, esperado) => {
+    expect(parsearMontoCOP(texto)).toBe(esperado);
+  });
+
+  it("el campo conserva los centavos al salir y al volver a entrar", () => {
+    for (const v of [1250.5, 45000, 1250000.75, 0.05, 1.5, 999999999.99]) {
+      expect(parsearMontoCOP(montoParaCampo(v))).toBe(v);
+      expect(parsearMontoCOP(montoParaCampo(v, true))).toBe(v);
+    }
+    expect(montoParaCampo(1250.5)).toBe("1.250,50");
+    expect(montoParaCampo(45000, true)).toBe("45000");
+    expect(montoParaCampo(null)).toBe("");
   });
 
   it("rechaza montos inválidos", () => {

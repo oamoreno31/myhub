@@ -124,9 +124,10 @@ ingresosYgastos/
 | Ruta | Programación (UTC) | Hora Bogotá | Qué hace |
 |---|---|---|---|
 | `/api/cron/generar-mes` | `5 5 1 * *` | día 1, 00:05 | Crea el periodo y sus obligaciones. |
-| `/api/cron/diario` | `0 12 * * *` | 07:00 | Asegura el mes en curso (y así **mantiene activo** el proyecto gratuito de Supabase), envía el correo de recordatorios con **Resend** (vencidas y lo que vence en ≤ 3 días; opcional) y los **domingos** guarda el respaldo JSON en Storage (retención 8 semanas). Cada paso es independiente; `?respaldo=1` fuerza el respaldo. |
+| `/api/cron/diario` | `0 12 * * *` | 07:00 | Asegura el mes en curso (y así **mantiene activo** el proyecto gratuito de Supabase), purga la bitácora de los atajos y los **domingos** guarda el respaldo JSON en Storage (retención 8 semanas). Cada paso es independiente; `?respaldo=1` fuerza el respaldo. |
+| `/api/cron/recordatorios` | `0 14 * * *` | 09:00 | Envía con **Resend** un correo a cada usuario que tenga algo sin pagar que **vence ese mismo día**. Si no vence nada, no envía nada. |
 
-> En el plan Hobby de Vercel los cron se ejecutan como máximo una vez al día: suficiente para este diseño.
+> En el plan Hobby de Vercel cada cron corre como máximo una vez al día y puede salir en cualquier momento de su hora (el de las 9:00, entre 9:00 y 9:59).
 
 ## 7. Entornos
 

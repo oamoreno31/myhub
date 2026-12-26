@@ -1,9 +1,9 @@
 /**
- * Correo diario de recordatorios (HU-24): lo vencido y lo que vence en ≤ 3 días.
+ * Correo de recordatorios (HU-24): solo lo que vence hoy y sigue pendiente.
  * Solo arma asunto y cuerpo (HTML + texto); el envío vive en lib/correo.ts.
  */
-import { formatearCOP } from "./dinero";
-import { diasHasta, etiquetaRelativa } from "./obligaciones";
+import { aCentavos, aPesos, formatearCOP, sumar } from "./dinero";
+import { diasHasta } from "./obligaciones";
 
 export type ObligacionRecordatorio = {
   nombre: string;
@@ -28,37 +28,22 @@ export function armarCorreoRecordatorio(p: {
   hoy: string;
   urlApp: string | null;
 }): Correo | null {
-  if (p.obligaciones.length === 0) return null;
-  const vencidas = p.obligaciones.filter((o) => diasHasta(o.vence, p.hoy) < 0);
-  const proximas = p.obligaciones.filter((o) => diasHasta(o.vence, p.hoy) >= 0);
-  const total = p.obligaciones.reduce((a, o) => a + Math.max(o.pendiente, 0), 0);
+  const lista = p.obligaciones.filter((o) => o.vence === p.hoy);
+  if (lista.length === 0) return null;
+  const total = aPesos(sumar(...lista.map((o) => aCentavos(Math.max(o.pendiente, 0)))));
+  const que = lista.length === 1 ? `hoy vence ${lista[0].nombre}` : `hoy vencen ${lista.length} pagos`;
+  const cuanto = total > 0 ? formatearCOP(total) : "monto por definir";
+  const asunto = `Plata Clara: ${que} · ${cuanto}`;
+  const titulo = total > 0 ? `Hoy vence ${cuanto}` : "Hoy tienes un pago por hacer";
 
-  const partes: string[] = [];
-  if (vencidas.length) partes.push(`${vencidas.length} vencida${vencidas.length > 1 ? "s" : ""}`);
-  const hoyN = proximas.filter((o) => o.vence === p.hoy).length;
-  if (hoyN) partes.push(`${hoyN} vence${hoyN > 1 ? "n" : ""} hoy`);
-  const luego = proximas.length - hoyN;
-  if (luego) partes.push(`${luego} en los próximos días`);
-  const asunto = `Plata Clara: ${partes.join(", ")} · ${formatearCOP(total)}`;
-
-  const fila = (o: ObligacionRecordatorio) => {
-    const cuando = etiquetaRelativa(o.vence, p.hoy);
-    const vencida = diasHasta(o.vence, p.hoy) < 0;
-    return {
-      html: `<tr>
-  <td style="padding:8px 0;border-top:1px solid #e6e3db">${escapar(o.nombre)}${o.tarjeta ? ' <span style="color:#6f6c66">(pago mínimo)</span>' : ""}<br>
-  <span style="font-size:13px;color:${vencida ? "#b3261e" : "#6f6c66"}">${vencida ? "! Vencida" : "Vence"} ${escapar(cuando)} · ${o.vence.slice(8)}/${o.vence.slice(5, 7)}</span></td>
+  const filas = lista
+    .map(
+      (o) => `<tr>
+  <td style="padding:8px 0;border-top:1px solid #e6e3db">${escapar(o.nombre)}${o.tarjeta ? ' <span style="color:#6f6c66">(pago mínimo)</span>' : ""}</td>
   <td style="padding:8px 0;border-top:1px solid #e6e3db;text-align:right;font-weight:700;white-space:nowrap">${escapar(monto(o))}</td>
 </tr>`,
-      texto: `- ${o.nombre}${o.tarjeta ? " (pago mínimo)" : ""}: ${monto(o)} · ${vencida ? "VENCIDA" : "vence"} ${cuando}`,
-    };
-  };
-
-  const seccion = (titulo: string, lista: ObligacionRecordatorio[]) =>
-    lista.length
-      ? `<h2 style="font-size:15px;margin:20px 0 4px">${titulo}</h2>
-<table role="presentation" style="width:100%;border-collapse:collapse;font-size:15px">${lista.map((o) => fila(o).html).join("")}</table>`
-      : "";
+    )
+    .join("");
 
   const boton = p.urlApp
     ? `<p style="margin:24px 0"><a href="${escapar(p.urlApp)}/mes" style="background:#1f5a45;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:700;display:inline-block">Ver el mes y pagar</a></p>`
@@ -68,18 +53,16 @@ export function armarCorreoRecordatorio(p: {
 <html lang="es"><body style="margin:0;background:#f4f1ea;font-family:Arial,Helvetica,sans-serif;color:#1c1b19">
 <div style="max-width:560px;margin:0 auto;padding:24px 16px">
 <div style="background:#ffffff;border-radius:16px;padding:24px">
-<p style="margin:0;font-size:13px;color:#6f6c66">Plata Clara · recordatorio diario</p>
-<h1 style="font-size:22px;margin:6px 0 0">Tienes ${formatearCOP(total)} por pagar</h1>
-${seccion("Vencidas", vencidas)}
-${seccion("Por vencer", proximas)}
+<p style="margin:0;font-size:13px;color:#6f6c66">Plata Clara · vence hoy, ${p.hoy.slice(8)}/${p.hoy.slice(5, 7)}</p>
+<h1 style="font-size:22px;margin:6px 0 16px">${titulo}</h1>
+<table role="presentation" style="width:100%;border-collapse:collapse;font-size:15px">${filas}</table>
 ${boton}
-<p style="font-size:12px;color:#6f6c66;margin:16px 0 0">Recibes este correo porque tienes activos los recordatorios. Desactívalos en Configuración → Preferencias.</p>
+<p style="font-size:12px;color:#6f6c66;margin:16px 0 0">Te escribimos solo los días en que vence algo que no has pagado. Puedes desactivarlo en Configuración → Preferencias.</p>
 </div></div></body></html>`;
 
   const texto = [
-    `Tienes ${formatearCOP(total)} por pagar.`,
-    vencidas.length ? `\nVencidas:\n${vencidas.map((o) => fila(o).texto).join("\n")}` : "",
-    proximas.length ? `\nPor vencer:\n${proximas.map((o) => fila(o).texto).join("\n")}` : "",
+    `${titulo}.\n`,
+    ...lista.map((o) => `- ${o.nombre}${o.tarjeta ? " (pago mínimo)" : ""}: ${monto(o)}`),
     p.urlApp ? `\nVer el mes: ${p.urlApp}/mes` : "",
     "\nDesactiva estos correos en Configuración → Preferencias.",
   ]

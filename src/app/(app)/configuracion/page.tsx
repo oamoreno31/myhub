@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { PreferenciasForm } from "@/components/configuracion/formularios";
 import {
   type CuentaFila,
@@ -14,12 +13,12 @@ import { obtenerDatosAtajos } from "@/lib/atajos-datos";
 import { EncabezadoPagina } from "@/components/layout/encabezado-pagina";
 import { BUCKET_RESPALDOS } from "@/lib/respaldos";
 import { Card } from "@/components/ui/card";
+import { Pestanas } from "@/components/ui/pestanas";
 import { obtenerCatalogos } from "@/lib/datos";
 import { type Frecuencia, hoyISO } from "@/lib/domain/obligaciones";
 import { serverEnv } from "@/lib/env.server";
 import { obtenerPeriodoActual } from "@/lib/periodo-seleccionado";
 import { createClient } from "@/lib/supabase/server";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Configuración" };
 
@@ -142,24 +141,11 @@ export default async function ConfiguracionPage({ searchParams }: PageProps<"/co
         titulo="Configuración"
         descripcion="Tus obligaciones recurrentes, cuentas, categorías, preferencias, tus datos y los atajos del iPhone."
       />
-      <nav aria-label="Secciones de configuración" className="-mx-4 overflow-x-auto px-4">
-        <ul className="flex w-max gap-1 rounded-xl bg-secondary p-1">
-          {SECCIONES.map((x) => (
-            <li key={x.clave}>
-              <Link
-                href={`/configuracion?seccion=${x.clave}`}
-                aria-current={seccion === x.clave ? "page" : undefined}
-                className={cn(
-                  "flex h-10 items-center rounded-lg px-4 text-sm font-bold whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  seccion === x.clave ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {x.etiqueta}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <Pestanas
+        etiqueta="Secciones de configuración"
+        items={SECCIONES.map((x) => ({ ...x, href: `/configuracion?seccion=${x.clave}` }))}
+        valor={seccion}
+      />
       {contenido}
     </div>
   );

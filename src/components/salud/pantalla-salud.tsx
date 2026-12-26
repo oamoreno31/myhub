@@ -11,6 +11,7 @@ import { Lineas } from "@/components/graficas/lineas";
 import { HojaFormulario } from "@/components/formularios/hoja-formulario";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Pestanas } from "@/components/ui/pestanas";
 import { etiquetaEjeMes } from "@/lib/domain/analisis";
 import type { ParamsPila } from "@/lib/domain/pila";
 import { nombreCortoPeriodo, nombrePeriodo } from "@/lib/domain/periodos";
@@ -99,29 +100,7 @@ export function PantallaSalud({
         </p>
       </div>
 
-      <div
-        role="tablist"
-        aria-label="Secciones de salud financiera"
-        className="flex gap-1 overflow-x-auto rounded-xl bg-secondary p-1"
-      >
-        {PESTANAS.map((p) => (
-          <button
-            key={p.clave}
-            type="button"
-            role="tab"
-            id={`tab-${p.clave}`}
-            aria-selected={pestana === p.clave}
-            aria-controls={`panel-${p.clave}`}
-            onClick={() => cambiar(p.clave)}
-            className={cn(
-              "h-9 min-w-fit flex-1 rounded-lg px-3 text-sm font-bold whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              pestana === p.clave ? "bg-card shadow-sm" : "text-muted-foreground",
-            )}
-          >
-            {p.etiqueta}
-          </button>
-        ))}
-      </div>
+      <Pestanas etiqueta="Secciones de salud financiera" items={PESTANAS} valor={pestana} onCambio={cambiar} />
 
       <div role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`tab-${pestana}`} className="flex flex-col gap-4">
         {pestana === "resumen" ? (

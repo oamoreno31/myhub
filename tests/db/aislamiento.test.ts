@@ -59,12 +59,12 @@ async function sembrar(user: string) {
   await db.query(
     `insert into movimientos (fecha, tipo, monto, cuenta_id, categoria_id, reembolsable, por_revisar, comercio, descripcion)
      values ('2026-07-10', 'gasto', 100000, $1, $2, true, true, 'Hosting SA', 'Hosting')`,
-    [cuenta, await cat("Devtopia – otros gastos")],
+    [cuenta, await cat("Otros gastos")],
   );
   const reembolsado = await id(
     `insert into movimientos (fecha, tipo, monto, cuenta_id, categoria_id, reembolsable, descripcion)
      values ('2026-07-11', 'gasto', 50000, $1, $2, true, 'Dominio') returning id`,
-    [cuenta, await cat("Devtopia – otros gastos")],
+    [cuenta, await cat("Otros gastos")],
   );
   await db.query("select registrar_reembolso($1, '2026-07-20', 50000, array[$2]::uuid[])", [cuenta, reembolsado]);
   const tarjeta = await id("select crear_tarjeta('Visa', 'visa', '1234', 4000000, 15::smallint, 30::smallint) as id");

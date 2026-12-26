@@ -33,6 +33,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Pestanas } from "@/components/ui/pestanas";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -231,32 +232,12 @@ export function DetalleTarjetaPantalla({
         </button>
       ) : null}
 
-      <div
-        role="tablist"
-        aria-label="Secciones de la tarjeta"
-        className="flex gap-1 overflow-x-auto rounded-xl bg-secondary p-1"
-      >
-        {PESTANAS.map((p) => (
-          <button
-            key={p.clave}
-            type="button"
-            role="tab"
-            id={`tab-${p.clave}`}
-            aria-selected={pestana === p.clave}
-            aria-controls={`panel-${p.clave}`}
-            onClick={() => setPestana(p.clave)}
-            className={cn(
-              "h-9 min-w-fit flex-1 rounded-lg px-3 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              pestana === p.clave ? "bg-card shadow-sm" : "text-muted-foreground",
-            )}
-          >
-            {p.etiqueta}
-            {p.clave === "compras" && compras.length > 0 ? (
-              <span className="ml-1 text-xs opacity-70">{compras.length}</span>
-            ) : null}
-          </button>
-        ))}
-      </div>
+      <Pestanas
+        etiqueta="Secciones de la tarjeta"
+        items={PESTANAS.map((p) => (p.clave === "compras" ? { ...p, conteo: compras.length } : p))}
+        valor={pestana}
+        onCambio={setPestana}
+      />
 
       <div role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`tab-${pestana}`} className="flex flex-col gap-4">
         {pestana === "resumen" ? (

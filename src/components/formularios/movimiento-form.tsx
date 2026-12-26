@@ -3,6 +3,7 @@
 import { ArrowDownLeftIcon, ArrowLeftRightIcon, ArrowUpRightIcon, Loader2Icon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { guardarMovimiento } from "@/actions/movimientos";
+import { useEsSuperadmin } from "@/components/perfil/contexto-perfil";
 import { Button } from "@/components/ui/button";
 import { ariaCampo, Campo, Casilla } from "@/components/ui/campo";
 import { Input } from "@/components/ui/input";
@@ -72,6 +73,7 @@ export function MovimientoForm({
   obligacion?: ObligacionParaPago;
   onGuardado?: () => void;
 }) {
+  const conDevtopia = useEsSuperadmin();
   const tipoBase: TipoMovimiento =
     movimiento?.tipo ?? (obligacion ? (obligacion.es_ingreso ? "ingreso" : "gasto") : tipoInicial);
   const [tipo, setTipo] = useState<TipoMovimiento>(tipoBase);
@@ -299,9 +301,11 @@ export function MovimientoForm({
               maxLength={80}
             />
           </Campo>
-          <Casilla name="reembolsable" defaultChecked={movimiento?.reembolsable}>
-            Reembolsable por Devtopia
-          </Casilla>
+          {conDevtopia ? (
+            <Casilla name="reembolsable" defaultChecked={movimiento?.reembolsable}>
+              Reembolsable por Devtopia
+            </Casilla>
+          ) : null}
         </div>
       ) : null}
 

@@ -147,7 +147,7 @@ GitHub Actions correrá el CI (lint, formato, tipos, pruebas, build) en cada pus
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
 3. **Deploy.** Si la URL final difiere de la que pusiste en Supabase (paso 6.3), actualízala allá.
-4. Settings → Cron Jobs: debe aparecer `/api/cron/diario` (07:00 Bogotá). Mantiene activo el proyecto gratuito de Supabase, envía el correo de recordatorios y los domingos guarda el respaldo.
+4. Settings → Cron Jobs: deben aparecer `/api/cron/diario` (07:00 Bogotá: mantiene activo el proyecto gratuito de Supabase y los domingos guarda el respaldo) y `/api/cron/recordatorios` (09:00 Bogotá: correo de lo que vence ese día).
 5. **Correo (opcional):** crea una cuenta en <https://resend.com> → API Keys → *Create API key* (permiso *Sending access*) y ponla en `RESEND_API_KEY`. Sin dominio propio verificado, Resend solo entrega a tu propio correo usando `onboarding@resend.dev` (suficiente para ti). Con dominio (p. ej. `devtopia.co`), verifícalo en Resend → Domains y cambia `EMAIL_FROM`.
 
 ## 8. Checklist de aceptación de la Fase 0
@@ -230,12 +230,12 @@ Aplica la migración nueva (`pnpm db:push`, o en local `pnpm db:reset`).
 
 Aplica la migración nueva (`pnpm db:push`, o en local `pnpm db:reset`) y, si quieres correo, configura Resend (sección 7, paso 5).
 
-- [ ] **Instalar en el celular:** abre la app en Chrome (Android) → menú → *Instalar app*; en iPhone, Safari → Compartir → *Agregar a inicio*. Abre desde el ícono: pantalla completa y accesos directos a Mes y Movimientos (mantén presionado el ícono).
+- [ ] **Instalar en el celular:** en Android (Chrome), toca *Instalar app* en el aviso de Inicio o en el menú de usuario; en iPhone (Safari), el mismo botón muestra los pasos: Compartir → *Agregar a inicio*. Abre desde el ícono: pantalla completa y accesos directos a Mes y Movimientos (mantén presionado el ícono).
 - [ ] **Sin conexión:** con el modo avión, abrir la app muestra "Estás sin conexión" (no guarda tus cifras en el teléfono); al volver la red, *Reintentar*.
 - [ ] **Comprobante:** registra un gasto con *Adjuntar comprobante* (foto o PDF). En Movimientos aparece el clip; al tocarlo se abre el archivo. Quítalo editando el gasto.
 - [ ] **Exportar:** Configuración → Datos y respaldo → elige el rango → *Descargar Excel* (3 hojas) y *Descargar CSV* (se abre bien en Excel en español).
 - [ ] **Respaldo:** *Descargar respaldo ahora* baja un JSON. Para probar la restauración, registra algo de prueba, elige el JSON en *Restaurar un respaldo*, revisa la vista previa y confirma: vuelve al estado del archivo.
-- [ ] **Cron:** Vercel → Settings → Cron Jobs → `/api/cron/diario` → *Run*. Con obligaciones vencidas o por vencer llega el correo; con `?respaldo=1` (probándolo con `curl` y `Authorization: Bearer <CRON_SECRET>`) aparece un respaldo en Datos y respaldo → *Respaldos automáticos*.
+- [ ] **Cron:** Vercel → Settings → Cron Jobs → `/api/cron/recordatorios` → *Run*. Si algo vence hoy y no está pagado, llega el correo; `/api/cron/diario` con `?respaldo=1` (probándolo con `curl` y `Authorization: Bearer <CRON_SECRET>`) aparece un respaldo en Datos y respaldo → *Respaldos automáticos*.
 
 ## 15. Fase 8: captura desde iPhone (Atajos)
 
