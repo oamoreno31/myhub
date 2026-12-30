@@ -49,6 +49,36 @@ export function formatearCOP(pesos: number | string, opciones: { signo?: boolean
   return texto;
 }
 
+const formatoDolar = new Intl.NumberFormat("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** "US$ 1.250,50": siempre con centavos, como llegan en los extractos. */
+export function formatearUSD(dolares: number | string): string {
+  const valor = Math.round(Number(dolares) * 100) / 100;
+  return `${valor < 0 ? "−" : ""}US$ ${formatoDolar.format(Math.abs(valor))}`;
+}
+
+export type Moneda = "COP" | "USD";
+
+export const formatearMoneda = (valor: number | string, moneda: Moneda) =>
+  moneda === "USD" ? formatearUSD(valor) : formatearCOP(valor);
+
+/** Pesos de un valor en dólares, a dos decimales (igual que `round(usd * trm, 2)` en la base). */
+export function dolaresAPesos(dolares: number | string, trm: number | string): number {
+  return dividirRedondeado(aCentavos(dolares), aCentavos(trm), 100) / 100;
+}
+
+/** `a × b / divisor` en enteros exactos, redondeando la mitad hacia afuera (como `round` de Postgres). */
+export function dividirRedondeado(a: Centavos, b: number, divisor: number): Centavos {
+  const n = BigInt(a) * BigInt(b);
+  const d = BigInt(divisor);
+  const cero = BigInt(0);
+  const negativo = n < cero !== d < cero;
+  const num = n < cero ? -n : n;
+  const den = d < cero ? -d : d;
+  const r = Number((num * BigInt(2) + den) / (den * BigInt(2)));
+  return negativo && r !== 0 ? -r : r;
+}
+
 /** Quita los separadores de miles y deja el decimal como punto. */
 function normalizarSeparadores(s: string): string {
   const ultimoPunto = s.lastIndexOf(".");

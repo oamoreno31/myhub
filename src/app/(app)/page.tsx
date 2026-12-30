@@ -25,7 +25,7 @@ import { obtenerPeriodoActual, obtenerPeriodoSeleccionado } from "@/lib/periodo-
 import { extractoCubierto, extractoPendiente, UMBRAL_UTILIZACION_ALERTA } from "@/lib/domain/tarjetas";
 import { contarPorRevisar } from "@/lib/atajos-datos";
 import { createClient } from "@/lib/supabase/server";
-import { obtenerPagosTarjetaMes, obtenerTarjetas } from "@/lib/tarjetas";
+import { librosDe, obtenerPagosTarjetaMes, obtenerTarjetas } from "@/lib/tarjetas";
 import { obtenerAmistades, obtenerDeudasCompartidas } from "@/lib/amigos";
 import { porResponder } from "@/lib/domain/compartidas";
 import { obtenerParches } from "@/lib/parche";
@@ -158,30 +158,36 @@ export default async function InicioPage() {
   const activas = tarjetas.filter((t) => t.activa);
   const alertasTC: AlertaInicio[] = [];
   for (const t of activas) {
-    const u = t.ultimo_extracto;
-    const falta = extractoPendiente(hoy, t.dia_corte, u ? [{ fecha_corte: u.fecha_corte }] : [], t.primera_actividad);
-    if (falta)
-      alertasTC.push({
-        clave: `ext:${t.id}:${falta}`,
-        texto: `${t.nombre}: registra el extracto del corte ${falta.slice(8)}/${falta.slice(5, 7)}.`,
-        href: `/tarjetas/${t.id}?registrar=extracto`,
-        ...ALERTA_TC,
-      });
-    if (u && u.fecha_limite_pago < hoy && !extractoCubierto({ ...u, minimo: u.pago_minimo }))
-      alertasTC.push({
-        clave: `min:${t.id}:${u.fecha_corte}`,
-        texto: `${t.nombre}: ${u.pagado > 0 ? "el pago quedó por debajo del mínimo" : "no se registró pago"} del extracto que venció el ${u.fecha_limite_pago.slice(8)}/${u.fecha_limite_pago.slice(5, 7)}.`,
-        href: `/tarjetas/${t.id}?pagar=1`,
-        ...ALERTA_TC,
-        tono: "grave",
-      });
-    if (u?.alerta)
-      alertasTC.push({
-        clave: `conc:${t.id}:${u.fecha_corte}`,
-        texto: `${t.nombre}: el último extracto no cuadra con lo registrado. Revísalo.`,
-        href: `/tarjetas/${t.id}?tab=extractos`,
-        ...ALERTA_TC,
-      });
+    for (const l of librosDe(t)) {
+      const u = l.ultimo_extracto;
+      const usd = l.moneda === "USD";
+      const nombre = usd ? `${t.nombre} (US$)` : t.nombre;
+      const sufijo = usd ? ":usd" : "";
+      const enlace = usd ? "&moneda=USD" : "";
+      const falta = extractoPendiente(hoy, t.dia_corte, u ? [{ fecha_corte: u.fecha_corte }] : [], l.primera_actividad);
+      if (falta)
+        alertasTC.push({
+          clave: `ext:${t.id}:${falta}${sufijo}`,
+          texto: `${nombre}: registra el extracto del corte ${falta.slice(8)}/${falta.slice(5, 7)}.`,
+          href: `/tarjetas/${t.id}?registrar=extracto${enlace}`,
+          ...ALERTA_TC,
+        });
+      if (u && u.fecha_limite_pago < hoy && !extractoCubierto({ ...u, minimo: u.pago_minimo }))
+        alertasTC.push({
+          clave: `min:${t.id}:${u.fecha_corte}${sufijo}`,
+          texto: `${nombre}: ${u.pagado > 0 ? "el pago quedó por debajo del mínimo" : "no se registró pago"} del extracto que venció el ${u.fecha_limite_pago.slice(8)}/${u.fecha_limite_pago.slice(5, 7)}.`,
+          href: `/tarjetas/${t.id}?pagar=1${enlace}`,
+          ...ALERTA_TC,
+          tono: "grave",
+        });
+      if (u?.alerta)
+        alertasTC.push({
+          clave: `conc:${t.id}:${u.fecha_corte}${sufijo}`,
+          texto: `${nombre}: el último extracto no cuadra con lo registrado. Revísalo.`,
+          href: `/tarjetas/${t.id}?tab=extractos`,
+          ...ALERTA_TC,
+        });
+    }
     if (t.utilizacion > UMBRAL_UTILIZACION_ALERTA)
       alertasTC.push({
         clave: `uso:${t.id}:${actual}`,

@@ -156,7 +156,8 @@ minimo_estimado        = 700.000 + 48.500 = 748.500  ✔ coincide con el banco
 | Pago mayor a la deuda | `saldo_a_favor`; se muestra en la tarjeta y se consume con compras siguientes. |
 | Devolución / reverso | Compra tipo `devolucion` (monto negativo): reduce capital y el gasto de su categoría. |
 | Avance en efectivo | Tipo `avance`: suma capital, **no** es gasto de consumo (es plata que pasa a una cuenta); la comisión aparece como otros cargos. |
-| Compra en USD | Se registra USD × TRM estimada; la diferencia real cae en otros cargos del extracto (se etiqueta "posible diferencia cambiaria" si hay compras en USD en el periodo). |
+| Compra en USD cobrada en pesos | Tarjeta que **no** maneja deuda en dólares: se registra USD × TRM estimada en la deuda en pesos y la diferencia real cae en otros cargos del extracto. |
+| Compra en USD con extracto en dólares | Tarjeta que sí la maneja: va a su deuda en dólares (sección 10). |
 | Cambio de número de cuotas después | Edición de la compra → recalculo del calendario. |
 | Extracto no registrado a tiempo | La pantalla Mes lo muestra en "Otros pagos de tarjeta" con el "mínimo estimado" (cuotas de ese corte, sin intereses ni otros cargos) y la alerta "registra tu extracto". Es informativo: no suma a los totales, porque la obligación nace del extracto (`pagosTarjetaDelMes`). |
 | Pago mínimo alterno | Dato opcional del extracto (menor al mínimo). Pagarlo deja el extracto en `alterno_cubierto` y la obligación pagada: su monto esperado pasa a ser lo pagado. La imputación no cambia y las cuotas futuras no se recalculan: el banco difiere el saldo y el siguiente extracto trae el valor real. |
@@ -183,3 +184,34 @@ minimo_estimado        = 700.000 + 48.500 = 748.500  ✔ coincide con el banco
 6. Compra a 12 cuotas: calendario y redondeo de la última cuota.
 7. Diferencia negativa → alerta, sin cargos negativos imputados a pagos.
 8. Idempotencia: recalcular dos veces produce el mismo resultado.
+9. Los dos libros de una tarjeta no se afectan entre sí, y la base y la app dan lo mismo en ambos (contrato con 12 escenarios en dólares).
+10. Pagar toda la deuda en dólares deja el gasto total igual a los pesos que salieron de la cuenta.
+
+## 10. Deuda en dólares (F9.5)
+
+Algunas tarjetas (p. ej. Mastercard y American Express de Bancolombia) traen un extracto en pesos y otro en dólares. Se activa por tarjeta con *Maneja deuda en dólares*; apagado, todo lo anterior sigue igual.
+
+**Dos libros.** Cada compra (`libro`), extracto (`moneda`) y pago (`moneda`) pertenece a uno. El de dólares aplica las secciones 3 a 7 con sus valores en dólares: un corte puede tener dos extractos y dos obligaciones. Lo que se registró antes de activarlo se queda en pesos. No se puede desactivar mientras haya saldo en dólares.
+
+| Regla | Pesos | Dólares |
+|---|---|---|
+| Tolerancia para clasificar un pago | $ 1.000 | US$ 0,30 |
+| Umbral de "diferencia no explicada" | $ 20.000 (parámetro) | el mismo, dividido por la TRM del extracto |
+
+**Gasto, siempre en pesos:**
+
+- Compra: `USD × TRM de su fecha`.
+- Otros cargos: `otros_generados × TRM del día de corte` (`otros_generados_cop`), en el mes del corte.
+- Pago: salen de la cuenta `USD × TRM que cobró el banco`. No es gasto, salvo la diferencia en cambio:
+
+```
+diferencia_cambio = pesos pagados − pesos con que ya se había contado lo que el pago cubre
+```
+
+Lo que ya se había contado se lleva como promedio: al pagar una parte del capital (o de los otros cargos) sale la misma parte de su valor en pesos. La diferencia va a *Costos financieros TC* en el mes del pago; si es a favor, resta. Lo que queda como saldo a favor se guarda al precio de ese pago y no genera diferencia hasta que se usa.
+
+**Ejemplo.** Compra de US$ 100 a $ 4.000 → gasto $ 400.000. Extracto por US$ 105 con TRM $ 3.900 → otros cargos US$ 5, gasto $ 19.500. Pago de US$ 30 a $ 3.800: salen $ 114.000; cubre US$ 5 de cargos ($ 19.500) y US$ 25 de capital ($ 100.000); diferencia −$ 5.500. Pago de US$ 75 a $ 4.100: salen $ 307.500 frente a $ 300.000; diferencia +$ 7.500. Gasto total $ 421.500 = lo que salió de la cuenta.
+
+**Obligación del mes, en pesos:** mínimo × TRM del extracto. Lo ya pagado cuenta por lo que costó; con el mínimo cubierto no queda nada pendiente aunque la TRM del pago haya sido menor.
+
+**Totales** (deuda, cupo, patrimonio, salud): los dólares se suman con la última TRM conocida, con su fecha a la vista. La TRM oficial la guarda la tarea diaria desde datos.gov.co (`public.trm`); los formularios la traen escrita y se puede cambiar.

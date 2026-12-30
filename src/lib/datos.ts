@@ -3,6 +3,7 @@ import { cache } from "react";
 import type { CategoriaBasica } from "@/lib/categorias";
 import type { Vista } from "@/types/db";
 import { primerDiaDelPeriodo, type PeriodoId } from "@/lib/domain/periodos";
+import type { EstadoExtracto } from "@/lib/domain/tarjetas";
 import { createClient } from "@/lib/supabase/server";
 
 export type CuentaBasica = {
@@ -107,6 +108,10 @@ function normalizarObligacion(o: Vista<"v_obligaciones_mes">) {
     tarjeta_id: o.tarjeta_id,
     pago_total_tc: o.pago_total_tc === null ? null : Number(o.pago_total_tc),
     pago_minimo_tc: o.pago_minimo_tc === null ? null : Number(o.pago_minimo_tc),
+    /** Solo si el extracto es en dólares (los valores de arriba ya están en pesos). */
+    pago_total_usd: o.pago_total_usd === null ? null : Number(o.pago_total_usd),
+    pago_minimo_usd: o.pago_minimo_usd === null ? null : Number(o.pago_minimo_usd),
+    estado_tc: o.estado_tc as EstadoExtracto | null,
     /** Solo en cuotas de préstamos (plantilla ligada a una deuda). */
     deuda_id: o.deuda_id,
   };

@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import type { CompraTC, EstadoExtracto, ExtractoTC, PagoTC, TipoCompra, TipoPago } from "@/lib/domain/tarjetas";
+import type { Moneda } from "@/lib/domain/dinero";
 import { pagosTarjetaDelMes } from "@/lib/domain/tarjetas";
 import { desplazarPeriodo, type PeriodoId, primerDiaDelPeriodo } from "@/lib/domain/periodos";
 import { createClient } from "@/lib/supabase/server";
@@ -12,6 +13,8 @@ export type TarjetaResumen = ReturnType<typeof normalizarTarjeta>;
 function normalizarTarjeta(t: Vista<"v_estado_tarjetas">) {
   const cupo = Number(t.cupo ?? 0);
   const deuda = Number(t.deuda_total ?? 0);
+  const deudaUsd = Number(t.deuda_usd ?? 0);
+  const trm = t.trm === null ? null : Number(t.trm);
   return {
     id: t.id!,
     cuenta_id: t.cuenta_id!,
@@ -26,6 +29,33 @@ function normalizarTarjeta(t: Vista<"v_estado_tarjetas">) {
     cuota_manejo_ref: t.cuota_manejo_ref === null ? null : Number(t.cuota_manejo_ref),
     cuenta_pago_default_id: t.cuenta_pago_default_id,
     activa: Boolean(t.activa),
+    maneja_usd: Boolean(t.maneja_usd),
+    /** Deuda en dólares, aparte de la de pesos. null si la tarjeta no la maneja ni la tuvo. */
+    usd:
+      t.maneja_usd || t.primera_actividad_usd || t.ultimo_usd_extracto_id
+        ? {
+            capital: Number(t.capital_usd ?? 0),
+            otros_pendientes: Number(t.otros_pendientes_usd ?? 0),
+            deuda: deudaUsd,
+            trm,
+            trm_fecha: t.trm_fecha,
+            primera_actividad: t.primera_actividad_usd,
+            ultimo_extracto: t.ultimo_usd_extracto_id
+              ? {
+                  id: t.ultimo_usd_extracto_id,
+                  moneda: "USD" as Moneda,
+                  fecha_corte: t.ultimo_usd_corte!,
+                  fecha_limite_pago: t.ultima_usd_fecha_limite!,
+                  pago_total: Number(t.ultimo_usd_pago_total ?? 0),
+                  pago_minimo: Number(t.ultimo_usd_pago_minimo ?? 0),
+                  pagado: Number(t.ultimo_usd_pagado ?? 0),
+                  estado: (t.ultimo_usd_estado ?? "pendiente") as EstadoExtracto,
+                  alerta: t.ultima_usd_alerta,
+                }
+              : null,
+          }
+        : null,
+    /** Capital y otros cargos de la deuda en pesos; `deuda_total` suma también los dólares. */
     capital: Number(t.capital ?? 0),
     otros_pendientes: Number(t.otros_pendientes ?? 0),
     deuda_total: deuda,
@@ -39,6 +69,7 @@ function normalizarTarjeta(t: Vista<"v_estado_tarjetas">) {
     ultimo_extracto: t.ultimo_extracto_id
       ? {
           id: t.ultimo_extracto_id,
+          moneda: "COP" as Moneda,
           fecha_corte: t.ultimo_corte!,
           fecha_limite_pago: t.ultima_fecha_limite!,
           pago_total: Number(t.ultimo_pago_total ?? 0),
@@ -49,6 +80,30 @@ function normalizarTarjeta(t: Vista<"v_estado_tarjetas">) {
         }
       : null,
   };
+}
+
+export type ExtractoResumen = NonNullable<TarjetaResumen["ultimo_extracto"]>;
+
+/** Los libros de una tarjeta: siempre el de pesos y, si lo maneja, el de dólares. */
+export function librosDe(t: TarjetaResumen) {
+  return [
+    {
+      moneda: "COP" as Moneda,
+      deuda: t.capital + t.otros_pendientes,
+      ultimo_extracto: t.ultimo_extracto,
+      primera_actividad: t.primera_actividad,
+    },
+    ...(t.usd
+      ? [
+          {
+            moneda: "USD" as Moneda,
+            deuda: t.usd.deuda,
+            ultimo_extracto: t.usd.ultimo_extracto,
+            primera_actividad: t.usd.primera_actividad,
+          },
+        ]
+      : []),
+  ];
 }
 
 /** Todas las tarjetas del usuario (activas primero). */
@@ -72,19 +127,32 @@ export const obtenerPagosTarjetaMes = cache(async (periodo: PeriodoId, hoy: stri
     obtenerTarjetas(),
     supabase
       .from("extractos_tc")
-      .select("tarjeta_id, fecha_corte, fecha_limite_pago, pago_total_banco, pago_minimo_banco, pagado, estado")
+      .select("tarjeta_id, fecha_corte, fecha_limite_pago, pago_total_banco, pago_minimo_banco, pagado, estado, moneda")
       .gte("fecha_corte", desde)
       .lt("fecha_corte", hasta),
-    supabase.from("v_cuotas_tc").select("tarjeta_id, corte, valor").gte("corte", desde).lt("corte", hasta),
+    supabase.from("v_cuotas_tc").select("tarjeta_id, corte, valor, moneda").gte("corte", desde).lt("corte", hasta),
   ]);
   if (extractos.error) throw new Error(extractos.error.message);
   if (cuotas.error) throw new Error(cuotas.error.message);
   return pagosTarjetaDelMes(
     periodo,
     hoy,
-    tarjetas.map((t) => ({ ...t, ultimo_corte: t.ultimo_extracto?.fecha_corte ?? null })),
-    (extractos.data ?? []).map((e) => ({ ...e, pagado: e.pagado ?? 0 })),
-    (cuotas.data ?? []).map((c) => ({ tarjeta_id: c.tarjeta_id!, corte: c.corte!, valor: Number(c.valor ?? 0) })),
+    tarjetas.flatMap((t) =>
+      librosDe(t).map((l) => ({
+        ...t,
+        moneda: l.moneda,
+        deuda_total: l.deuda,
+        primera_actividad: l.primera_actividad,
+        ultimo_corte: l.ultimo_extracto?.fecha_corte ?? null,
+      })),
+    ),
+    (extractos.data ?? []).map((e) => ({ ...e, pagado: e.pagado ?? 0, moneda: e.moneda as Moneda })),
+    (cuotas.data ?? []).map((c) => ({
+      tarjeta_id: c.tarjeta_id!,
+      corte: c.corte!,
+      valor: Number(c.valor ?? 0),
+      moneda: c.moneda as Moneda,
+    })),
   );
 });
 
@@ -98,6 +166,8 @@ export type CompraUI = Omit<CompraTC, "monto"> & {
   cuenta_destino_id: string | null;
   cuenta_destino_nombre: string | null;
   moneda: string;
+  /** Deuda a la que pertenece. `monto` siempre está en pesos. */
+  libro: Moneda;
   monto_origen: number | null;
   trm: number | null;
   reembolsable: boolean;
@@ -108,6 +178,10 @@ export type CompraUI = Omit<CompraTC, "monto"> & {
 };
 
 export type ExtractoUI = ExtractoTC & {
+  /** Moneda de todos los valores del extracto. */
+  moneda: Moneda;
+  trm: number | null;
+  otros_generados_cop: number | null;
   saldo_sistema_al_corte: number;
   otros_generados: number;
   capital_facturado: number;
@@ -120,6 +194,11 @@ export type ExtractoUI = ExtractoTC & {
 };
 
 export type PagoUI = PagoTC & {
+  /** Moneda de la deuda que paga y de lo imputado; `monto` son los pesos que salieron. */
+  moneda: Moneda;
+  monto_origen: number | null;
+  trm: number | null;
+  diferencia_cambio: number;
   cuenta_origen_id: string;
   cuenta_origen_nombre: string;
   movimiento_id: string | null;
@@ -140,6 +219,7 @@ export type CuotaFutura = {
   num_cuotas: number;
   corte: string;
   valor: number;
+  moneda: Moneda;
 };
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
@@ -188,6 +268,7 @@ export const obtenerDetalleTarjeta = cache(async (id: string) => {
     cuenta_destino_id: c.cuenta_destino_id,
     cuenta_destino_nombre: c.cuenta_destino_nombre,
     moneda: c.moneda ?? "COP",
+    libro: (c.libro ?? "COP") as Moneda,
     monto_origen: num(c.monto_origen),
     trm: num(c.trm),
     reembolsable: Boolean(c.reembolsable),
@@ -199,6 +280,9 @@ export const obtenerDetalleTarjeta = cache(async (id: string) => {
 
   const listaExtractos: ExtractoUI[] = (extractos.data ?? []).map((e) => ({
     id: e.id,
+    moneda: e.moneda as Moneda,
+    trm: num(e.trm),
+    otros_generados_cop: num(e.otros_generados_cop),
     fecha_corte: e.fecha_corte,
     fecha_limite_pago: e.fecha_limite_pago,
     pago_total_banco: Number(e.pago_total_banco),
@@ -224,6 +308,10 @@ export const obtenerDetalleTarjeta = cache(async (id: string) => {
     id: p.id,
     fecha: p.fecha,
     monto: Number(p.monto),
+    moneda: p.moneda as Moneda,
+    monto_origen: num(p.monto_origen),
+    trm: num(p.trm),
+    diferencia_cambio: Number(p.diferencia_cambio),
     created_at: p.created_at,
     cuenta_origen_id: p.cuenta_origen_id,
     cuenta_origen_nombre: (p.cuentas as { nombre: string } | null)?.nombre ?? "",
@@ -248,6 +336,7 @@ export const obtenerDetalleTarjeta = cache(async (id: string) => {
     num_cuotas: q.num_cuotas!,
     corte: q.corte!,
     valor: Number(q.valor),
+    moneda: (q.moneda ?? "COP") as Moneda,
   }));
 
   return {

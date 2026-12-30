@@ -5,7 +5,20 @@ export type Database = {
   
   "public": {
           Tables: {
-            "admin_bitacora": {
+            "trm": {
+                  Row: {
+                    "actualizado_en": string,"valor": number,"vigente_desde": string,"vigente_hasta": string
+                  }
+                  Insert: {
+                    "actualizado_en"?: string,"valor": number,"vigente_desde": string,"vigente_hasta": string
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"valor"?: number,"vigente_desde"?: string,"vigente_hasta"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"admin_bitacora": {
                   Row: {
                     "accion": string,"admin_id": string,"creado_en": string,"detalle": Json | null,"id": string,"objetivo_solicitud_id": string | null,"objetivo_user_id": string | null
                   }
@@ -162,13 +175,13 @@ isOneToOne: false
                   ]
                 },"compras_tc": {
                   Row: {
-                    "adjunto_path": string | null,"categoria_id": string | null,"comercio": string | null,"created_at": string,"cuenta_destino_id": string | null,"descripcion": string | null,"fecha": string,"id": string,"moneda": string,"monto": number,"monto_origen": number | null,"num_cuotas": number,"periodo_id": string,"reembolsable": boolean,"reembolsado_por_id": string | null,"tarjeta_id": string,"tipo": Database["public"]['Enums']["tipo_compra_tc"],"trm": number | null,"updated_at": string,"user_id": string,"clave_idempotencia": string | null,"origen_registro": string,"por_revisar": boolean
+                    "libro": string,"adjunto_path": string | null,"categoria_id": string | null,"comercio": string | null,"created_at": string,"cuenta_destino_id": string | null,"descripcion": string | null,"fecha": string,"id": string,"moneda": string,"monto": number,"monto_origen": number | null,"num_cuotas": number,"periodo_id": string,"reembolsable": boolean,"reembolsado_por_id": string | null,"tarjeta_id": string,"tipo": Database["public"]['Enums']["tipo_compra_tc"],"trm": number | null,"updated_at": string,"user_id": string,"clave_idempotencia": string | null,"origen_registro": string,"por_revisar": boolean
                   }
                   Insert: {
-                    "adjunto_path"?: string | null,"categoria_id"?: string | null,"comercio"?: string | null,"created_at"?: string,"cuenta_destino_id"?: string | null,"descripcion"?: string | null,"fecha": string,"id"?: string,"moneda"?: string,"monto": number,"monto_origen"?: number | null,"num_cuotas"?: number,"periodo_id": string,"reembolsable"?: boolean,"reembolsado_por_id"?: string | null,"tarjeta_id": string,"tipo"?: Database["public"]['Enums']["tipo_compra_tc"],"trm"?: number | null,"updated_at"?: string,"user_id"?: string,"clave_idempotencia"?: string | null,"origen_registro"?: string,"por_revisar"?: boolean
+                    "libro"?: string,"adjunto_path"?: string | null,"categoria_id"?: string | null,"comercio"?: string | null,"created_at"?: string,"cuenta_destino_id"?: string | null,"descripcion"?: string | null,"fecha": string,"id"?: string,"moneda"?: string,"monto": number,"monto_origen"?: number | null,"num_cuotas"?: number,"periodo_id": string,"reembolsable"?: boolean,"reembolsado_por_id"?: string | null,"tarjeta_id": string,"tipo"?: Database["public"]['Enums']["tipo_compra_tc"],"trm"?: number | null,"updated_at"?: string,"user_id"?: string,"clave_idempotencia"?: string | null,"origen_registro"?: string,"por_revisar"?: boolean
                   }
                   Update: {
-                    "adjunto_path"?: string | null,"categoria_id"?: string | null,"comercio"?: string | null,"created_at"?: string,"cuenta_destino_id"?: string | null,"descripcion"?: string | null,"fecha"?: string,"id"?: string,"moneda"?: string,"monto"?: number,"monto_origen"?: number | null,"num_cuotas"?: number,"periodo_id"?: string,"reembolsable"?: boolean,"reembolsado_por_id"?: string | null,"tarjeta_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_compra_tc"],"trm"?: number | null,"updated_at"?: string,"user_id"?: string,"clave_idempotencia"?: string | null,"origen_registro"?: string,"por_revisar"?: boolean
+                    "libro"?: string,"adjunto_path"?: string | null,"categoria_id"?: string | null,"comercio"?: string | null,"created_at"?: string,"cuenta_destino_id"?: string | null,"descripcion"?: string | null,"fecha"?: string,"id"?: string,"moneda"?: string,"monto"?: number,"monto_origen"?: number | null,"num_cuotas"?: number,"periodo_id"?: string,"reembolsable"?: boolean,"reembolsado_por_id"?: string | null,"tarjeta_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_compra_tc"],"trm"?: number | null,"updated_at"?: string,"user_id"?: string,"clave_idempotencia"?: string | null,"origen_registro"?: string,"por_revisar"?: boolean
                   }
                   Relationships: [
                     {
@@ -333,13 +346,13 @@ isOneToOne: true
                   ]
                 },"extractos_tc": {
                   Row: {
-                    "alerta": string | null,"capital_facturado": number | null,"created_at": string,"cuota_manejo": number | null,"diferencia_no_explicada": number | null,"estado": Database["public"]['Enums']["estado_extracto"],"fecha_corte": string,"fecha_limite_pago": string,"id": string,"intereses": number | null,"minimo_estimado": number | null,"otros_declarados": number | null,"otros_generados": number | null,"pagado": number,"pago_alterno_banco": number | null,"pago_minimo_banco": number,"pago_total_banco": number,"periodo_id": string,"saldo_sistema_al_corte": number | null,"seguros": number | null,"tarjeta_id": string,"updated_at": string,"user_id": string
+                    "moneda": string,"trm": number | null,"otros_generados_cop": number | null,"alerta": string | null,"capital_facturado": number | null,"created_at": string,"cuota_manejo": number | null,"diferencia_no_explicada": number | null,"estado": Database["public"]['Enums']["estado_extracto"],"fecha_corte": string,"fecha_limite_pago": string,"id": string,"intereses": number | null,"minimo_estimado": number | null,"otros_declarados": number | null,"otros_generados": number | null,"pagado": number,"pago_alterno_banco": number | null,"pago_minimo_banco": number,"pago_total_banco": number,"periodo_id": string,"saldo_sistema_al_corte": number | null,"seguros": number | null,"tarjeta_id": string,"updated_at": string,"user_id": string
                   }
                   Insert: {
-                    "alerta"?: string | null,"capital_facturado"?: number | null,"created_at"?: string,"cuota_manejo"?: number | null,"diferencia_no_explicada"?: number | null,"estado"?: Database["public"]['Enums']["estado_extracto"],"fecha_corte": string,"fecha_limite_pago": string,"id"?: string,"intereses"?: number | null,"minimo_estimado"?: number | null,"otros_declarados"?: number | null,"otros_generados"?: number | null,"pagado"?: number,"pago_alterno_banco"?: number | null,"pago_minimo_banco": number,"pago_total_banco": number,"periodo_id": string,"saldo_sistema_al_corte"?: number | null,"seguros"?: number | null,"tarjeta_id": string,"updated_at"?: string,"user_id"?: string
+                    "moneda"?: string,"trm"?: number | null,"otros_generados_cop"?: number | null,"alerta"?: string | null,"capital_facturado"?: number | null,"created_at"?: string,"cuota_manejo"?: number | null,"diferencia_no_explicada"?: number | null,"estado"?: Database["public"]['Enums']["estado_extracto"],"fecha_corte": string,"fecha_limite_pago": string,"id"?: string,"intereses"?: number | null,"minimo_estimado"?: number | null,"otros_declarados"?: number | null,"otros_generados"?: number | null,"pagado"?: number,"pago_alterno_banco"?: number | null,"pago_minimo_banco": number,"pago_total_banco": number,"periodo_id": string,"saldo_sistema_al_corte"?: number | null,"seguros"?: number | null,"tarjeta_id": string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "alerta"?: string | null,"capital_facturado"?: number | null,"created_at"?: string,"cuota_manejo"?: number | null,"diferencia_no_explicada"?: number | null,"estado"?: Database["public"]['Enums']["estado_extracto"],"fecha_corte"?: string,"fecha_limite_pago"?: string,"id"?: string,"intereses"?: number | null,"minimo_estimado"?: number | null,"otros_declarados"?: number | null,"otros_generados"?: number | null,"pagado"?: number,"pago_alterno_banco"?: number | null,"pago_minimo_banco"?: number,"pago_total_banco"?: number,"periodo_id"?: string,"saldo_sistema_al_corte"?: number | null,"seguros"?: number | null,"tarjeta_id"?: string,"updated_at"?: string,"user_id"?: string
+                    "moneda"?: string,"trm"?: number | null,"otros_generados_cop"?: number | null,"alerta"?: string | null,"capital_facturado"?: number | null,"created_at"?: string,"cuota_manejo"?: number | null,"diferencia_no_explicada"?: number | null,"estado"?: Database["public"]['Enums']["estado_extracto"],"fecha_corte"?: string,"fecha_limite_pago"?: string,"id"?: string,"intereses"?: number | null,"minimo_estimado"?: number | null,"otros_declarados"?: number | null,"otros_generados"?: number | null,"pagado"?: number,"pago_alterno_banco"?: number | null,"pago_minimo_banco"?: number,"pago_total_banco"?: number,"periodo_id"?: string,"saldo_sistema_al_corte"?: number | null,"seguros"?: number | null,"tarjeta_id"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -765,13 +778,13 @@ isOneToOne: false
                   ]
                 },"pagos_tc": {
                   Row: {
-                    "created_at": string,"cuenta_origen_id": string,"extracto_id": string | null,"fecha": string,"id": string,"imputado_capital": number,"imputado_otros": number,"monto": number,"movimiento_id": string | null,"nota": string | null,"saldo_a_favor": number,"tarjeta_id": string,"tipo_calculado": Database["public"]['Enums']["tipo_pago_tc"] | null,"tipo_elegido": Database["public"]['Enums']["tipo_pago_tc"],"updated_at": string,"user_id": string
+                    "moneda": string,"monto_origen": number | null,"trm": number | null,"diferencia_cambio": number,"created_at": string,"cuenta_origen_id": string,"extracto_id": string | null,"fecha": string,"id": string,"imputado_capital": number,"imputado_otros": number,"monto": number,"movimiento_id": string | null,"nota": string | null,"saldo_a_favor": number,"tarjeta_id": string,"tipo_calculado": Database["public"]['Enums']["tipo_pago_tc"] | null,"tipo_elegido": Database["public"]['Enums']["tipo_pago_tc"],"updated_at": string,"user_id": string
                   }
                   Insert: {
-                    "created_at"?: string,"cuenta_origen_id": string,"extracto_id"?: string | null,"fecha": string,"id"?: string,"imputado_capital"?: number,"imputado_otros"?: number,"monto": number,"movimiento_id"?: string | null,"nota"?: string | null,"saldo_a_favor"?: number,"tarjeta_id": string,"tipo_calculado"?: Database["public"]['Enums']["tipo_pago_tc"] | null,"tipo_elegido"?: Database["public"]['Enums']["tipo_pago_tc"],"updated_at"?: string,"user_id"?: string
+                    "moneda"?: string,"monto_origen"?: number | null,"trm"?: number | null,"diferencia_cambio"?: number,"created_at"?: string,"cuenta_origen_id": string,"extracto_id"?: string | null,"fecha": string,"id"?: string,"imputado_capital"?: number,"imputado_otros"?: number,"monto": number,"movimiento_id"?: string | null,"nota"?: string | null,"saldo_a_favor"?: number,"tarjeta_id": string,"tipo_calculado"?: Database["public"]['Enums']["tipo_pago_tc"] | null,"tipo_elegido"?: Database["public"]['Enums']["tipo_pago_tc"],"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"cuenta_origen_id"?: string,"extracto_id"?: string | null,"fecha"?: string,"id"?: string,"imputado_capital"?: number,"imputado_otros"?: number,"monto"?: number,"movimiento_id"?: string | null,"nota"?: string | null,"saldo_a_favor"?: number,"tarjeta_id"?: string,"tipo_calculado"?: Database["public"]['Enums']["tipo_pago_tc"] | null,"tipo_elegido"?: Database["public"]['Enums']["tipo_pago_tc"],"updated_at"?: string,"user_id"?: string
+                    "moneda"?: string,"monto_origen"?: number | null,"trm"?: number | null,"diferencia_cambio"?: number,"created_at"?: string,"cuenta_origen_id"?: string,"extracto_id"?: string | null,"fecha"?: string,"id"?: string,"imputado_capital"?: number,"imputado_otros"?: number,"monto"?: number,"movimiento_id"?: string | null,"nota"?: string | null,"saldo_a_favor"?: number,"tarjeta_id"?: string,"tipo_calculado"?: Database["public"]['Enums']["tipo_pago_tc"] | null,"tipo_elegido"?: Database["public"]['Enums']["tipo_pago_tc"],"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -950,13 +963,13 @@ isOneToOne: false
                   ]
                 },"tarjetas_credito": {
                   Row: {
-                    "activa": boolean,"created_at": string,"cuenta_id": string,"cuenta_pago_default_id": string | null,"cuota_manejo_ref": number | null,"cupo": number,"dia_corte": number,"dia_limite_pago": number,"franquicia": string,"id": string,"tasa_ea_ref": number | null,"ultimos4": string | null,"updated_at": string,"user_id": string
+                    "maneja_usd": boolean,"activa": boolean,"created_at": string,"cuenta_id": string,"cuenta_pago_default_id": string | null,"cuota_manejo_ref": number | null,"cupo": number,"dia_corte": number,"dia_limite_pago": number,"franquicia": string,"id": string,"tasa_ea_ref": number | null,"ultimos4": string | null,"updated_at": string,"user_id": string
                   }
                   Insert: {
-                    "activa"?: boolean,"created_at"?: string,"cuenta_id": string,"cuenta_pago_default_id"?: string | null,"cuota_manejo_ref"?: number | null,"cupo"?: number,"dia_corte": number,"dia_limite_pago": number,"franquicia"?: string,"id"?: string,"tasa_ea_ref"?: number | null,"ultimos4"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "maneja_usd"?: boolean,"activa"?: boolean,"created_at"?: string,"cuenta_id": string,"cuenta_pago_default_id"?: string | null,"cuota_manejo_ref"?: number | null,"cupo"?: number,"dia_corte": number,"dia_limite_pago": number,"franquicia"?: string,"id"?: string,"tasa_ea_ref"?: number | null,"ultimos4"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "activa"?: boolean,"created_at"?: string,"cuenta_id"?: string,"cuenta_pago_default_id"?: string | null,"cuota_manejo_ref"?: number | null,"cupo"?: number,"dia_corte"?: number,"dia_limite_pago"?: number,"franquicia"?: string,"id"?: string,"tasa_ea_ref"?: number | null,"ultimos4"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "maneja_usd"?: boolean,"activa"?: boolean,"created_at"?: string,"cuenta_id"?: string,"cuenta_pago_default_id"?: string | null,"cuota_manejo_ref"?: number | null,"cupo"?: number,"dia_corte"?: number,"dia_limite_pago"?: number,"franquicia"?: string,"id"?: string,"tasa_ea_ref"?: number | null,"ultimos4"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -1024,7 +1037,7 @@ isOneToOne: false
                   ]
                 },"v_compras_tc": {
                   Row: {
-                    "adjunto_path": string | null,"categoria_id": string | null,"categoria_nombre": string | null,"categoria_padre_id": string | null,"categoria_padre_nombre": string | null,"comercio": string | null,"created_at": string | null,"cuenta_destino_id": string | null,"cuenta_destino_nombre": string | null,"descripcion": string | null,"dia_corte": number | null,"estado_periodo": Database["public"]['Enums']["estado_periodo"] | null,"fecha": string | null,"id": string | null,"mes": string | null,"moneda": string | null,"monto": number | null,"monto_origen": number | null,"num_cuotas": number | null,"periodo_id": string | null,"primer_corte": string | null,"reembolsable": boolean | null,"reembolsado_por_id": string | null,"tarjeta_id": string | null,"tarjeta_nombre": string | null,"tipo": Database["public"]['Enums']["tipo_compra_tc"] | null,"trm": number | null,"user_id": string | null,"origen_registro": string | null,"por_revisar": boolean | null
+                    "libro": string | null,"adjunto_path": string | null,"categoria_id": string | null,"categoria_nombre": string | null,"categoria_padre_id": string | null,"categoria_padre_nombre": string | null,"comercio": string | null,"created_at": string | null,"cuenta_destino_id": string | null,"cuenta_destino_nombre": string | null,"descripcion": string | null,"dia_corte": number | null,"estado_periodo": Database["public"]['Enums']["estado_periodo"] | null,"fecha": string | null,"id": string | null,"mes": string | null,"moneda": string | null,"monto": number | null,"monto_origen": number | null,"num_cuotas": number | null,"periodo_id": string | null,"primer_corte": string | null,"reembolsable": boolean | null,"reembolsado_por_id": string | null,"tarjeta_id": string | null,"tarjeta_nombre": string | null,"tipo": Database["public"]['Enums']["tipo_compra_tc"] | null,"trm": number | null,"user_id": string | null,"origen_registro": string | null,"por_revisar": boolean | null
                   }
                   Relationships: [
                     {
@@ -1164,7 +1177,7 @@ isOneToOne: false
                   ]
                 },"v_cuotas_tc": {
                   Row: {
-                    "comercio": string | null,"compra_id": string | null,"corte": string | null,"descripcion": string | null,"fecha": string | null,"num_cuotas": number | null,"numero": number | null,"tarjeta_id": string | null,"user_id": string | null,"valor": number | null
+                    "moneda": string | null,"comercio": string | null,"compra_id": string | null,"corte": string | null,"descripcion": string | null,"fecha": string | null,"num_cuotas": number | null,"numero": number | null,"tarjeta_id": string | null,"user_id": string | null,"valor": number | null
                   }
                   Relationships: [
                     {
@@ -1226,7 +1239,7 @@ isOneToOne: false
                   ]
                 },"v_estado_tarjetas": {
                   Row: {
-                    "activa": boolean | null,"capital": number | null,"costo_financiero_anio": number | null,"costo_financiero_total": number | null,"cuenta_id": string | null,"cuenta_pago_default_id": string | null,"cuota_manejo_ref": number | null,"cupo": number | null,"deuda_total": number | null,"dia_corte": number | null,"dia_limite_pago": number | null,"entidad": string | null,"franquicia": string | null,"id": string | null,"n_compras": number | null,"nombre": string | null,"otros_pendientes": number | null,"pagado_anio": number | null,"primera_actividad": string | null,"tasa_ea_ref": number | null,"ultima_alerta": string | null,"ultima_fecha_limite": string | null,"ultimo_corte": string | null,"ultimo_estado": Database["public"]['Enums']["estado_extracto"] | null,"ultimo_extracto_id": string | null,"ultimo_pagado": number | null,"ultimo_pago_minimo": number | null,"ultimo_pago_total": number | null,"ultimos4": string | null,"user_id": string | null
+                    "maneja_usd": boolean | null,"capital_usd": number | null,"otros_pendientes_usd": number | null,"deuda_usd": number | null,"trm": number | null,"trm_fecha": string | null,"primera_actividad_usd": string | null,"ultimo_usd_extracto_id": string | null,"ultimo_usd_corte": string | null,"ultima_usd_fecha_limite": string | null,"ultimo_usd_pago_total": number | null,"ultimo_usd_pago_minimo": number | null,"ultimo_usd_pagado": number | null,"ultimo_usd_estado": Database["public"]['Enums']["estado_extracto"] | null,"ultima_usd_alerta": string | null,"activa": boolean | null,"capital": number | null,"costo_financiero_anio": number | null,"costo_financiero_total": number | null,"cuenta_id": string | null,"cuenta_pago_default_id": string | null,"cuota_manejo_ref": number | null,"cupo": number | null,"deuda_total": number | null,"dia_corte": number | null,"dia_limite_pago": number | null,"entidad": string | null,"franquicia": string | null,"id": string | null,"n_compras": number | null,"nombre": string | null,"otros_pendientes": number | null,"pagado_anio": number | null,"primera_actividad": string | null,"tasa_ea_ref": number | null,"ultima_alerta": string | null,"ultima_fecha_limite": string | null,"ultimo_corte": string | null,"ultimo_estado": Database["public"]['Enums']["estado_extracto"] | null,"ultimo_extracto_id": string | null,"ultimo_pagado": number | null,"ultimo_pago_minimo": number | null,"ultimo_pago_total": number | null,"ultimos4": string | null,"user_id": string | null
                   }
                   Relationships: [
                     {
@@ -1428,7 +1441,7 @@ isOneToOne: false
                   ]
                 },"v_obligaciones_mes": {
                   Row: {
-                    "arrastrada_de_id": string | null,"categoria_color": string | null,"categoria_icono": string | null,"categoria_id": string | null,"categoria_nombre": string | null,"created_at": string | null,"cuenta_default_id": string | null,"cuenta_default_nombre": string | null,"deuda_id": string | null,"es_ingreso": boolean | null,"es_variable": boolean | null,"estado_periodo": Database["public"]['Enums']["estado_periodo"] | null,"extracto_id": string | null,"fecha_vencimiento": string | null,"frecuencia": Database["public"]['Enums']["frecuencia"] | null,"id": string | null,"mes": string | null,"monto_esperado": number | null,"motivo": string | null,"n_pagos": number | null,"nombre": string | null,"nota": string | null,"obligacion_id": string | null,"pagada": boolean | null,"pagado": number | null,"pago_minimo_tc": number | null,"pago_total_tc": number | null,"pendiente": number | null,"periodo_id": string | null,"referencia_pago": string | null,"resolucion": string | null,"tarjeta_id": string | null,"tipo": Database["public"]['Enums']["tipo_obligacion"] | null,"ultimo_pago": string | null,"user_id": string | null
+                    "moneda_tc": string | null,"estado_tc": string | null,"pago_total_usd": number | null,"pago_minimo_usd": number | null,"arrastrada_de_id": string | null,"categoria_color": string | null,"categoria_icono": string | null,"categoria_id": string | null,"categoria_nombre": string | null,"created_at": string | null,"cuenta_default_id": string | null,"cuenta_default_nombre": string | null,"deuda_id": string | null,"es_ingreso": boolean | null,"es_variable": boolean | null,"estado_periodo": Database["public"]['Enums']["estado_periodo"] | null,"extracto_id": string | null,"fecha_vencimiento": string | null,"frecuencia": Database["public"]['Enums']["frecuencia"] | null,"id": string | null,"mes": string | null,"monto_esperado": number | null,"motivo": string | null,"n_pagos": number | null,"nombre": string | null,"nota": string | null,"obligacion_id": string | null,"pagada": boolean | null,"pagado": number | null,"pago_minimo_tc": number | null,"pago_total_tc": number | null,"pendiente": number | null,"periodo_id": string | null,"referencia_pago": string | null,"resolucion": string | null,"tarjeta_id": string | null,"tipo": Database["public"]['Enums']["tipo_obligacion"] | null,"ultimo_pago": string | null,"user_id": string | null
                   }
                   Relationships: [
                     {
@@ -1780,7 +1793,7 @@ isOneToOne: false
 { Args: { "p_dia_corte": number,"p_fecha": string }; Returns: string
                            },
 "crear_tarjeta":
-{ Args: { "p_cuenta_pago_default_id"?: string,"p_cuota_manejo_ref"?: number,"p_cupo": number,"p_dia_corte": number,"p_dia_limite_pago": number,"p_entidad"?: string,"p_franquicia": string,"p_nombre": string,"p_tasa_ea_ref"?: number,"p_ultimos4": string }; Returns: string
+{ Args: { "p_maneja_usd"?: boolean,"p_cuenta_pago_default_id"?: string,"p_cuota_manejo_ref"?: number,"p_cupo": number,"p_dia_corte": number,"p_dia_limite_pago": number,"p_entidad"?: string,"p_franquicia": string,"p_nombre": string,"p_tasa_ea_ref"?: number,"p_ultimos4": string }; Returns: string
                            },
 "cuotas_de_compra":
 { Args: { "p_dia_corte": number,"p_fecha": string,"p_monto": number,"p_num_cuotas": number,"p_tipo": Database["public"]['Enums']["tipo_compra_tc"] }; Returns: {

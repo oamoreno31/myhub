@@ -171,7 +171,10 @@ beforeAll(async () => {
   vistas = rows.filter((r) => r.relkind === "v" || r.relkind === "m").map((r) => r.relname);
 }, 90_000);
 
-const financieras = () => tablas.filter((t) => !ADMINISTRACION.includes(t));
+/** Datos públicos iguales para todos, sin dueño: la TRM oficial (solo lectura, ver tarjetas-dolares.test.ts). */
+const REFERENCIA = ["trm"];
+
+const financieras = () => tablas.filter((t) => !ADMINISTRACION.includes(t) && !REFERENCIA.includes(t));
 
 describe("estructura", () => {
   it("la siembra cubre todas las tablas financieras (si no, el resto de pruebas no diría nada)", async () => {

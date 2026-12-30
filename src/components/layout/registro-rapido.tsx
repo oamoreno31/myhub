@@ -30,6 +30,8 @@ import { ESTADOS, estadoObligacion, etiquetaRelativa } from "@/lib/domain/obliga
 export type PendienteRapido = ObligacionParaPago & {
   fecha_vencimiento: string;
   tarjeta_id?: string | null;
+  /** Extracto en dólares: se paga la deuda en dólares de la tarjeta. */
+  en_dolares?: boolean;
   deuda_id?: string | null;
 };
 
@@ -214,7 +216,7 @@ export function RegistroRapido({
                     <FilaPendiente
                       href={
                         o.tarjeta_id
-                          ? `/tarjetas/${o.tarjeta_id}?pagar=1`
+                          ? `/tarjetas/${o.tarjeta_id}?pagar=1${o.en_dolares ? "&moneda=USD" : ""}`
                           : o.deuda_id
                             ? `/deudas/${o.deuda_id}?pagar=1&ob=${o.id}`
                             : undefined

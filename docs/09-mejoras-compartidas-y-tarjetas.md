@@ -1,6 +1,6 @@
 # 09 · Mejoras: tarjetas, notificaciones, deudas entre usuarios y "El parche"
 
-> Diseño y decisiones **antes de construir**. Escrito el 30-dic-2026. F9.1 a F9.4 están publicadas; F9.5 no está construida.
+> Diseño y decisiones **antes de construir**. Escrito el 30-dic-2026. F9.1 a F9.5 están publicadas.
 > Cada decisión trae una recomendación (**R**); es la que se usa si no se dice otra cosa.
 > **Confirmado por Omar (30-dic-2026):** decisiones 1 (pago mínimo alterno), 4 (cada quien ve solo sus deudas), 5 (la invitación llega al superadmin) y dólares por tarjeta, con deudas y pagos mínimos separados (§6). En las demás se usa la recomendación.
 
@@ -105,6 +105,8 @@ Algunos bancos (p. ej. Banco de Bogotá) lo ofrecen: se paga **menos que el mín
 **Decisión 11.** ¿De dónde sale la TRM? **R: automática de datos abiertos (datos.gov.co), con opción de cambiarla a mano.** Al pagar manda la que cobró el banco.
 **Decisión 12.** ¿Hay cuentas en dólares para pagar? **R: no al comienzo**; se paga desde cuentas en pesos.
 **Decisión 13.** Las compras en dólares ya registradas: **R: se quedan en pesos**, como están; la configuración aplica desde que se activa.
+
+**Construido:** las reglas y un ejemplo con cifras están en docs/03 §10. Una tarjeta con saldo en dólares no deja apagar la opción. Los atajos del iPhone no cambian: registran en pesos.
 
 ## 7. Riesgos
 

@@ -24,7 +24,7 @@ export default async function TarjetaPage({ params, searchParams }: PageProps<"/
   const [detalle, catalogos] = await Promise.all([obtenerDetalleTarjeta(id), obtenerCatalogos()]);
   if (!detalle) notFound();
 
-  // ?pagar=1 (desde el mes) abre el pago; ?registrar=extracto|compra abre ese formulario.
+  // ?pagar=1 (desde el mes) abre el pago; ?registrar=extracto|compra abre ese formulario. &moneda=USD, en dólares.
   const hoja = sp.pagar ? "pago" : HOJAS.find((h) => h === sp.registrar);
   const pestana = PESTANAS.find((p) => p === sp.tab);
 
@@ -35,7 +35,7 @@ export default async function TarjetaPage({ params, searchParams }: PageProps<"/
       cuentas={catalogos.cuentas}
       categorias={catalogos.categorias}
       hoy={hoyISO(new Date(), serverEnv().APP_TIMEZONE)}
-      inicial={{ pestana, hoja }}
+      inicial={{ pestana, hoja, moneda: sp.moneda === "USD" && detalle.tarjeta.usd ? "USD" : "COP" }}
     />
   );
 }

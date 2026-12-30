@@ -211,6 +211,7 @@ export const tarjetaSchema = z.object({
   tasa_ea_ref: porcentajeOpcional,
   cuota_manejo_ref: montoOpcional,
   cuenta_pago_default_id: uuidOpcional,
+  maneja_usd: checkbox,
 });
 
 export const TIPOS_COMPRA_TC = ["compra", "avance", "devolucion", "ajuste"] as const;
@@ -230,6 +231,8 @@ export const compraTCSchema = z
     descripcion: textoOpcional(200),
     comercio: textoOpcional(80),
     moneda: z.enum(["COP", "USD"]).default("COP"),
+    /** Deuda a la que se suma: solo las tarjetas que manejan dólares tienen la de dólares. */
+    libro: z.enum(["COP", "USD"]).default("COP"),
     monto_origen: montoOpcional,
     trm: montoOpcional,
     reembolsable: checkbox,
@@ -241,12 +244,21 @@ export const compraTCSchema = z
       ctx.addIssue({ code: "custom", path: ["descripcion"], message: "Describe el motivo del ajuste" });
     if (c.moneda === "USD" && (!c.monto_origen || !c.trm))
       ctx.addIssue({ code: "custom", path: ["monto_origen"], message: "Indica el valor en dólares y la TRM" });
+    if (c.libro === "USD" && c.moneda !== "USD")
+      ctx.addIssue({
+        code: "custom",
+        path: ["monto_origen"],
+        message: "La deuda en dólares necesita el valor en dólares",
+      });
   });
 
 export const extractoSchema = z
   .object({
     id: uuidOpcional,
     tarjeta_id: uuid,
+    /** Moneda de todos los valores del extracto. */
+    moneda: z.enum(["COP", "USD"]).default("COP"),
+    trm: montoOpcional.default(null),
     fecha_corte: fechaISO,
     fecha_limite_pago: fechaISO,
     pago_total_banco: monto({ permitirCero: true }),
@@ -258,6 +270,8 @@ export const extractoSchema = z
     otros_declarados: montoOpcional,
   })
   .superRefine((e, ctx) => {
+    if (e.moneda === "USD" && !e.trm)
+      ctx.addIssue({ code: "custom", path: ["trm"], message: "Indica la TRM del día de corte" });
     if (e.pago_minimo_banco > e.pago_total_banco)
       ctx.addIssue({ code: "custom", path: ["pago_minimo_banco"], message: "No puede ser mayor al pago total" });
     if (e.pago_alterno_banco !== null && (e.pago_alterno_banco <= 0 || e.pago_alterno_banco >= e.pago_minimo_banco))
@@ -268,15 +282,26 @@ export const extractoSchema = z
 
 export const TIPOS_PAGO_TC = ["total", "minimo", "alterno", "otro"] as const;
 
-export const pagoTCSchema = z.object({
-  id: uuidOpcional,
-  tarjeta_id: uuid,
-  fecha: fechaISO,
-  monto: monto(),
-  cuenta_origen_id: uuid,
-  tipo_elegido: z.enum(TIPOS_PAGO_TC).default("otro"),
-  nota: textoOpcional(200),
-});
+export const pagoTCSchema = z
+  .object({
+    id: uuidOpcional,
+    tarjeta_id: uuid,
+    fecha: fechaISO,
+    /** Pesos que salen de la cuenta. En dólares, la base los calcula: dólares × TRM. */
+    monto: monto(),
+    moneda: z.enum(["COP", "USD"]).default("COP"),
+    monto_origen: montoOpcional.default(null),
+    trm: montoOpcional.default(null),
+    cuenta_origen_id: uuid,
+    tipo_elegido: z.enum(TIPOS_PAGO_TC).default("otro"),
+    nota: textoOpcional(200),
+  })
+  .superRefine((p, ctx) => {
+    if (p.moneda !== "USD") return;
+    if (!p.monto_origen)
+      ctx.addIssue({ code: "custom", path: ["monto_origen"], message: "Indica cuántos dólares pagas" });
+    if (!p.trm) ctx.addIssue({ code: "custom", path: ["trm"], message: "Indica la TRM que te cobró el banco" });
+  });
 
 // ── Deudas, préstamos otorgados y reembolsos (F3) ────────────────────────
 

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { aCentavos, aPesos, formatearCOP, montoParaCampo, parsearMontoCOP, sumar } from "./dinero";
+import {
+  aCentavos,
+  aPesos,
+  dolaresAPesos,
+  formatearCOP,
+  formatearMoneda,
+  formatearUSD,
+  montoParaCampo,
+  parsearMontoCOP,
+  sumar,
+} from "./dinero";
 
 describe("dinero", () => {
   it("muestra los centavos solo cuando existen", () => {
@@ -72,5 +82,23 @@ describe("dinero", () => {
 
   it("rechaza montos inválidos", () => {
     expect(() => aCentavos("abc")).toThrow(/inválido/);
+  });
+});
+
+describe("dólares", () => {
+  it("muestra siempre dos decimales y el signo", () => {
+    expect([formatearUSD(1250.5), formatearUSD("20"), formatearUSD(-3.25)]).toEqual([
+      "US$ 1.250,50",
+      "US$ 20,00",
+      "−US$ 3,25",
+    ]);
+    expect([formatearMoneda(1000, "COP"), formatearMoneda(1000, "USD")]).toEqual(["$ 1.000", "US$ 1.000,00"]);
+  });
+
+  it("convierte a pesos sin errores de coma flotante", () => {
+    expect(dolaresAPesos(19.99, 3419.64)).toBe(68358.6);
+    expect(dolaresAPesos(0.01, 4000.5)).toBe(40.01); // 40,005: la mitad sube, como en Postgres
+    expect(dolaresAPesos(-0.01, 4000.5)).toBe(-40.01);
+    expect(dolaresAPesos(999_999.99, 9999.99)).toBe(9999989900);
   });
 });

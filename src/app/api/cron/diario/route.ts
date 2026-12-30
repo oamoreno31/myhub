@@ -6,6 +6,7 @@ import { esDomingo } from "@/lib/domain/recordatorios";
 import { serverEnv } from "@/lib/env.server";
 import { respaldarUsuario } from "@/lib/respaldos";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { actualizarTRM } from "@/lib/trm";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -19,6 +20,8 @@ type Paso = { ok: boolean; [k: string]: unknown };
  * 2. Domingos: respaldo JSON de cada usuario activo en Storage (retención 8 semanas).
  *    `?respaldo=1` lo fuerza cualquier día (para probar).
  * 3. Purga la bitácora técnica de los Atajos de iPhone (> 30 días).
+ * 4. Guarda la TRM oficial (para sumar en pesos las deudas en dólares). Si el servicio falla, se sigue
+ *    usando la última conocida, con su fecha a la vista.
  * El correo de lo que vence hoy sale aparte, a las 9 a. m. (`/api/cron/recordatorios`).
  */
 export async function GET(request: Request) {
@@ -55,6 +58,13 @@ export async function GET(request: Request) {
   {
     const { data, error } = await admin.rpc("purgar_capturas_atajo");
     resultado.atajos = error ? { ok: false, error: error.message } : { ok: true, purgadas: data };
+  }
+
+  // 4. TRM oficial
+  try {
+    resultado.trm = { ok: true, ...(await actualizarTRM(admin, hoy)) };
+  } catch (e) {
+    resultado.trm = { ok: false, error: (e as Error).message };
   }
 
   const ok = Object.values(resultado).every((p) => p.ok);

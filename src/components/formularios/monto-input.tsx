@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { montoParaCampo, parsearMontoCOP } from "@/lib/domain/dinero";
+import { type Moneda, montoParaCampo, parsearMontoCOP } from "@/lib/domain/dinero";
 import { cn } from "@/lib/utils";
 
 /**
- * Campo de monto en COP: teclado numérico en móvil, con centavos opcionales (coma o punto).
+ * Campo de monto (en pesos o, con `moneda`, en dólares): teclado numérico en móvil, con centavos opcionales (coma o punto).
  * En reposo muestra puntos de miles ("1.250,50"); al editar los quita ("1250,5"), así un punto
  * escrito por la persona no se confunde con uno puesto por el formato. Envía el texto y el
  * servidor lo interpreta con parsearMontoCOP.
@@ -17,12 +17,14 @@ export function MontoInput({
   onValor,
   className,
   grande,
+  moneda = "COP",
   ...props
 }: Omit<React.ComponentProps<"input">, "defaultValue" | "onChange" | "type"> & {
   name: string;
   defaultValue?: number | string | null;
   onValor?: (valor: number | null) => void;
   grande?: boolean;
+  moneda?: Moneda;
 }) {
   const inicial =
     defaultValue === undefined || defaultValue === null || defaultValue === "" ? null : Number(defaultValue);
@@ -37,7 +39,7 @@ export function MontoInput({
         )}
         aria-hidden="true"
       >
-        $
+        {moneda === "USD" ? "US$" : "$"}
       </span>
       <input
         {...props}
@@ -57,6 +59,7 @@ export function MontoInput({
         className={cn(
           "w-full min-w-0 rounded-lg border border-input bg-card pr-3 font-bold outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-invalid:border-destructive",
           grande ? "h-14 pl-8 text-2xl" : "h-11 pl-7 text-base md:text-sm",
+          moneda === "USD" && (grande ? "pl-16" : "pl-11"),
           className,
         )}
       />

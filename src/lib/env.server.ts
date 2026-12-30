@@ -9,6 +9,8 @@ const serverSchema = z.object({
   /** Recordatorios y enlaces de contraseña. Sin llave no se envía ningún correo. */
   RESEND_API_KEY: z.string().optional(),
   RESEND_API_URL: z.url().default("https://api.resend.com"),
+  /** TRM oficial (datos abiertos). Solo se cambia en pruebas. */
+  TRM_API_URL: z.url().default("https://www.datos.gov.co/resource/32sa-8pi3.json"),
   EMAIL_FROM: z.string().default("Plata Clara <onboarding@resend.dev>"),
   /** Llave privada de las notificaciones push (VAPID). Sin ella no se ofrecen ni se envían. */
   VAPID_PRIVATE_KEY: z.string().optional(),
@@ -27,6 +29,7 @@ export function serverEnv(): ServerEnv {
     CRON_SECRET: process.env.CRON_SECRET,
     RESEND_API_KEY: process.env.RESEND_API_KEY || undefined,
     RESEND_API_URL: process.env.RESEND_API_URL || undefined,
+    TRM_API_URL: process.env.TRM_API_URL || undefined,
     VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY?.trim() || undefined,
     EMAIL_FROM: process.env.EMAIL_FROM || undefined,
     APP_URL:

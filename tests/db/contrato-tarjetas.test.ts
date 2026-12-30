@@ -4,7 +4,15 @@
  */
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
-import { type CompraTC, cuotasDeCompra, type ExtractoTC, libroMayor, type PagoTC } from "@/lib/domain/tarjetas";
+import { dividirRedondeado, dolaresAPesos, type Moneda } from "@/lib/domain/dinero";
+import {
+  type CompraTC,
+  cuotasDeCompra,
+  type ExtractoTC,
+  libroDe,
+  libroMayor,
+  type PagoTC,
+} from "@/lib/domain/tarjetas";
 import { comoUsuario, crearBaseDePruebas, crearUsuario } from "./pg-supabase";
 
 const OMAR = "00000000-0000-4000-8000-000000000001";
@@ -100,18 +108,46 @@ function escenario(semilla: number): Escenario {
   return { diaCorte, compras, extractos, pagos };
 }
 
-async function cargar(e: Escenario, i: number) {
-  const tarjeta = (
+/** El mismo escenario en dólares: montos divididos por 4.000 y una TRM distinta cada vez. */
+function enDolares(e: Escenario, semilla: number): Escenario & { trm: () => number } {
+  const r = azar(semilla + 2);
+  const trm = () => 3200 + Math.floor(r() * 150_000) / 100;
+  const usd = <T extends number | null | undefined>(v: T) =>
+    (v === null || v === undefined ? v : Math.round(v / 40) / 100 || 0.01) as T;
+  return {
+    diaCorte: e.diaCorte,
+    trm,
+    compras: e.compras.map((c) => ({ ...c, monto: usd(Number(c.monto)) })),
+    extractos: e.extractos.map((x) => ({
+      ...x,
+      pago_total_banco: usd(Number(x.pago_total_banco)),
+      pago_minimo_banco: usd(Number(x.pago_minimo_banco)),
+      pago_alterno_banco: usd(x.pago_alterno_banco as number | null),
+      intereses: usd(x.intereses as number | null),
+      cuota_manejo: usd(x.cuota_manejo as number | null),
+      trm: trm(),
+    })),
+    pagos: e.pagos.map((p) => ({ ...p, monto: usd(Number(p.monto)) })),
+  };
+}
+
+async function crearTarjeta(i: number, diaCorte: number, usd = false) {
+  return (
     await db.query<{ id: string }>(
-      "select crear_tarjeta($1, 'visa', null, 10000000, $2::smallint, 10::smallint) as id",
-      [`Tarjeta ${i}`, e.diaCorte],
+      "select crear_tarjeta($1, 'visa', null, 10000000, $2::smallint, 10::smallint, p_maneja_usd => $3) as id",
+      [`Tarjeta ${usd ? "USD " : ""}${i}`, diaCorte, usd],
     )
   ).rows[0].id;
+}
+
+async function cargar(e: Escenario, tarjeta: string, trm?: () => number) {
+  const moneda: Moneda = trm ? "USD" : "COP";
   // Se insertan en un orden distinto al cronológico para probar que el orden no importa.
   for (const c of [...e.compras].reverse()) {
     await db.query(
-      `insert into compras_tc (tarjeta_id, fecha, tipo, monto, num_cuotas, categoria_id, descripcion, cuenta_destino_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      `insert into compras_tc (tarjeta_id, fecha, tipo, monto, num_cuotas, categoria_id, descripcion, cuenta_destino_id,
+                               libro, moneda, monto_origen, trm)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10, $11)`,
       [
         tarjeta,
         c.fecha,
@@ -121,21 +157,23 @@ async function cargar(e: Escenario, i: number) {
         c.tipo === "compra" || c.tipo === "devolucion" ? mercado : null,
         c.tipo === "ajuste" ? "Ajuste" : null,
         c.tipo === "avance" ? ahorros : null,
+        moneda,
+        trm ? c.monto : null,
+        trm?.() ?? null,
       ],
     );
   }
   for (const p of e.pagos) {
-    await db.query("insert into pagos_tc (tarjeta_id, cuenta_origen_id, fecha, monto) values ($1, $2, $3, $4)", [
-      tarjeta,
-      ahorros,
-      p.fecha,
-      p.monto,
-    ]);
+    await db.query(
+      `insert into pagos_tc (tarjeta_id, cuenta_origen_id, fecha, monto, moneda, monto_origen, trm)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [tarjeta, ahorros, p.fecha, p.monto, moneda, trm ? p.monto : null, trm?.() ?? null],
+    );
   }
   for (const x of e.extractos) {
     await db.query(
-      `insert into extractos_tc (tarjeta_id, fecha_corte, fecha_limite_pago, pago_total_banco, pago_minimo_banco, intereses, cuota_manejo, pago_alterno_banco)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      `insert into extractos_tc (tarjeta_id, fecha_corte, fecha_limite_pago, pago_total_banco, pago_minimo_banco, intereses, cuota_manejo, pago_alterno_banco, moneda, trm)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         tarjeta,
         x.fecha_corte,
@@ -145,19 +183,20 @@ async function cargar(e: Escenario, i: number) {
         x.intereses,
         x.cuota_manejo,
         x.pago_alterno_banco,
+        moneda,
+        x.trm ?? null,
       ],
     );
   }
-  return tarjeta;
 }
 
 const TS = `to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS.US')`;
 const num = (v: unknown) => (v === null ? null : Number(v));
 
-async function leer(tarjeta: string) {
+async function leer(tarjeta: string, moneda: Moneda = "COP") {
   const compras = (
     await db.query<CompraTC>(
-      `select id, fecha::text, tipo, monto::float8 as monto, num_cuotas, ${TS} as created_at from compras_tc where tarjeta_id = $1`,
+      `select id, fecha::text, tipo, monto::float8 as monto, libro, monto_origen::float8 as monto_origen, num_cuotas, ${TS} as created_at from compras_tc where tarjeta_id = $1`,
       [tarjeta],
     )
   ).rows;
@@ -176,22 +215,65 @@ async function leer(tarjeta: string) {
   ).rows;
   const estado = (
     await db.query<{ capital: string; otros_pendientes: string }>(
-      "select capital, otros_pendientes from v_estado_tarjetas where id = $1",
+      moneda === "USD"
+        ? "select capital_usd as capital, otros_pendientes_usd as otros_pendientes from v_estado_tarjetas where id = $1"
+        : "select capital, otros_pendientes from v_estado_tarjetas where id = $1",
       [tarjeta],
     )
   ).rows[0];
-  return { compras, extractos, pagos, estado };
+  return { ...libroDe(moneda, { compras, extractos, pagos }), estado };
+}
+
+type Libro = Awaited<ReturnType<typeof leer>>;
+
+function comparar(bd: Libro, diaCorte: number, moneda: Moneda) {
+  const ts = libroMayor(bd.compras, bd.extractos, bd.pagos, { diaCorte, moneda });
+  for (const x of bd.extractos) {
+    expect(
+      {
+        saldo_sistema_al_corte: num(x.saldo_sistema_al_corte),
+        otros_generados: num(x.otros_generados),
+        otros_generados_cop: num(x.otros_generados_cop),
+        capital_facturado: num(x.capital_facturado),
+        minimo_estimado: num(x.minimo_estimado),
+        diferencia_no_explicada: num(x.diferencia_no_explicada),
+        alerta: x.alerta,
+        pagado: num(x.pagado),
+        estado: x.estado,
+      },
+      `extracto ${moneda} ${x.fecha_corte}`,
+    ).toEqual(ts.extractos[x.id]);
+  }
+  for (const p of bd.pagos as (PagoTC & Record<string, unknown>)[]) {
+    expect(
+      {
+        extracto_id: p.extracto_id,
+        tipo_calculado: p.tipo_calculado,
+        imputado_otros: num(p.imputado_otros),
+        imputado_capital: num(p.imputado_capital),
+        saldo_a_favor: num(p.saldo_a_favor),
+        diferencia_cambio: num(p.diferencia_cambio),
+      },
+      `pago ${moneda} ${p.fecha}`,
+    ).toEqual(ts.pagos[p.id]);
+  }
+  expect(num(bd.estado.capital)).toBe(ts.capital);
+  expect(num(bd.estado.otros_pendientes)).toBe(Math.max(ts.otros, 0));
+  return ts;
 }
 
 const vistos = { tipos: new Set<string>(), alertas: new Set<string>(), estados: new Set<string>(), aFavor: 0 };
 
+const vistosUsd = { tipos: new Set<string>(), aFavor: 0, enContra: 0 };
+
 describe("contrato recalcular_tarjeta ↔ libroMayor", () => {
   it.each(Array.from({ length: 12 }, (_, i) => i + 1))("escenario aleatorio #%i", async (semilla) => {
     const e = escenario(semilla * 7919);
-    const tarjeta = await cargar(e, semilla);
+    const tarjeta = await crearTarjeta(semilla, e.diaCorte);
+    await cargar(e, tarjeta);
     const bd = await leer(tarjeta);
     expect(bd.extractos).toHaveLength(6);
-    for (const p of bd.pagos) {
+    for (const p of bd.pagos as (PagoTC & Record<string, unknown>)[]) {
       vistos.tipos.add(String(p.tipo_calculado));
       if (Number(p.saldo_a_favor) > 0) vistos.aFavor++;
     }
@@ -199,47 +281,50 @@ describe("contrato recalcular_tarjeta ↔ libroMayor", () => {
       vistos.estados.add(String(x.estado));
       if (x.alerta) vistos.alertas.add(String(x.alerta));
     }
-    const ts = libroMayor(
-      bd.compras,
-      bd.extractos.map((x) => ({
-        ...x,
-        pago_total_banco: Number(x.pago_total_banco),
-        pago_minimo_banco: Number(x.pago_minimo_banco),
-        pago_alterno_banco: num(x.pago_alterno_banco),
-      })),
-      bd.pagos,
-      { diaCorte: e.diaCorte },
-    );
+    comparar(bd, e.diaCorte, "COP");
+  });
 
-    for (const x of bd.extractos) {
-      expect(
-        {
-          saldo_sistema_al_corte: num(x.saldo_sistema_al_corte),
-          otros_generados: num(x.otros_generados),
-          capital_facturado: num(x.capital_facturado),
-          minimo_estimado: num(x.minimo_estimado),
-          diferencia_no_explicada: num(x.diferencia_no_explicada),
-          alerta: x.alerta,
-          pagado: num(x.pagado),
-          estado: x.estado,
-        },
-        `extracto ${x.fecha_corte}`,
-      ).toEqual(ts.extractos[x.id]);
+  it.each(Array.from({ length: 12 }, (_, i) => i + 1))("los dos libros, pesos y dólares, #%i", async (semilla) => {
+    const pesos = escenario(semilla * 104_729);
+    const dolares = enDolares(escenario(semilla * 7919), semilla);
+    const tarjeta = await crearTarjeta(semilla, pesos.diaCorte, true);
+    // Los dos se registran en la misma tarjeta: ninguno puede afectar al otro.
+    await cargar(dolares, tarjeta, dolares.trm);
+    await cargar(pesos, tarjeta);
+    comparar(await leer(tarjeta), pesos.diaCorte, "COP");
+    const usd = await leer(tarjeta, "USD");
+    comparar(usd, pesos.diaCorte, "USD");
+    for (const p of usd.pagos as (PagoTC & Record<string, unknown>)[]) {
+      vistosUsd.tipos.add(String(p.tipo_calculado));
+      if (Number(p.diferencia_cambio) > 0) vistosUsd.enContra++;
+      if (Number(p.diferencia_cambio) < 0) vistosUsd.aFavor++;
     }
-    for (const p of bd.pagos) {
-      expect(
-        {
-          extracto_id: p.extracto_id,
-          tipo_calculado: p.tipo_calculado,
-          imputado_otros: num(p.imputado_otros),
-          imputado_capital: num(p.imputado_capital),
-          saldo_a_favor: num(p.saldo_a_favor),
-        },
-        `pago ${p.fecha}`,
-      ).toEqual(ts.pagos[p.id]);
-    }
-    expect(num(bd.estado.capital)).toBe(ts.capital);
-    expect(num(bd.estado.otros_pendientes)).toBe(Math.max(ts.otros, 0));
+  });
+
+  it("los escenarios en dólares cubren diferencias a favor y en contra", () => {
+    expect([...vistosUsd.tipos].sort()).toEqual(["alterno", "inferior_minimo", "minimo", "otro", "total"]);
+    expect(vistosUsd.enContra).toBeGreaterThan(0);
+    expect(vistosUsd.aFavor).toBeGreaterThan(0);
+  });
+
+  it("la conversión a pesos redondea igual que Postgres, también en las mitades y con signo", async () => {
+    const r = azar(7);
+    const casos = Array.from({ length: 300 }, (_, n) => ({
+      n,
+      usd: Math.round((r() - 0.5) * 2_000_000_00) / 100,
+      trm: [4000.5, 0.5, 3419.64, 1][n % 4],
+      a: Math.round((r() - 0.5) * 900_000_000_000),
+      b: 1 + Math.floor(r() * 5_000_000),
+      d: [2, 200, 7, 5_000_000][n % 4],
+    }));
+    const { rows } = await db.query<{ cop: number; parte: number }>(
+      `select round(c.usd * c.trm, 2)::float8 as cop, round(c.a * c.b / c.d, 0)::float8 as parte
+       from jsonb_to_recordset($1::jsonb) as c(n int, usd numeric, trm numeric, a numeric, b numeric, d numeric) order by c.n`,
+      [JSON.stringify(casos)],
+    );
+    expect(rows).toEqual(
+      casos.map((c) => ({ cop: dolaresAPesos(c.usd, c.trm), parte: dividirRedondeado(c.a, c.b, c.d) })),
+    );
   });
 
   it("los escenarios cubren todas las ramas", () => {

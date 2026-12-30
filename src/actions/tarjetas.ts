@@ -2,11 +2,21 @@
 
 import { revalidatePath } from "next/cache";
 import { type EstadoAccion, exito, falla } from "@/lib/acciones";
-import { formatearCOP } from "@/lib/domain/dinero";
+import { formatearCOP, formatearMoneda, formatearUSD, type Moneda } from "@/lib/domain/dinero";
 import { ETIQUETA_TIPO_COMPRA } from "@/lib/domain/tarjetas";
+import type { TRM } from "@/lib/domain/trm";
 import { createClient } from "@/lib/supabase/server";
 import { borrarComprobante, leerComprobante } from "@/lib/comprobantes";
-import { compraTCSchema, erroresPorCampo, extractoSchema, pagoTCSchema, tarjetaSchema, uuid } from "@/lib/validaciones";
+import { trmDelDia } from "@/lib/trm";
+import {
+  compraTCSchema,
+  erroresPorCampo,
+  extractoSchema,
+  fechaISO,
+  pagoTCSchema,
+  tarjetaSchema,
+  uuid,
+} from "@/lib/validaciones";
 import type { NuevaFila } from "@/types/db";
 
 function revalidar() {
@@ -39,6 +49,7 @@ export async function guardarTarjeta(_prev: EstadoAccion, formData: FormData): P
       p_cuota_manejo_ref: t.cuota_manejo_ref ?? undefined,
       p_cuenta_pago_default_id: t.cuenta_pago_default_id ?? undefined,
       p_entidad: entidad ?? undefined,
+      p_maneja_usd: t.maneja_usd,
     });
     if (error) return falla(error);
     revalidar();
@@ -110,7 +121,13 @@ export async function guardarCompra(_prev: EstadoAccion, formData: FormData): Pr
     categoria_id: esCategorizable ? c.categoria_id : null,
     cuenta_destino_id: c.tipo === "avance" ? c.cuenta_destino_id : null,
     reembolsable: esCategorizable && c.tipo === "compra" ? c.reembolsable : false,
-    monto_origen: c.moneda === "USD" ? c.monto_origen : null,
+    // En la deuda en dólares el signo del ajuste va en los dólares; los pesos los calcula la base.
+    monto_origen:
+      c.moneda !== "USD" || c.monto_origen === null
+        ? null
+        : c.libro === "USD" && c.tipo === "ajuste" && signo === "-"
+          ? -c.monto_origen
+          : c.monto_origen,
     trm: c.moneda === "USD" ? c.trm : null,
   };
 
@@ -140,10 +157,10 @@ export async function guardarCompra(_prev: EstadoAccion, formData: FormData): Pr
     await borrarComprobante(supabase, adjunto.anterior);
   revalidar();
   const cuotas = fila.num_cuotas > 1 ? ` a ${fila.num_cuotas} cuotas` : "";
-  return exito(
-    `${ETIQUETA_TIPO_COMPRA[c.tipo]} de ${formatearCOP(Math.abs(fila.monto))}${cuotas} ${id ? "actualizada" : "registrada"}.`,
-    { id: data.id },
-  );
+  const valor = c.libro === "USD" ? formatearUSD(Math.abs(fila.monto_origen ?? 0)) : formatearCOP(Math.abs(fila.monto));
+  return exito(`${ETIQUETA_TIPO_COMPRA[c.tipo]} de ${valor}${cuotas} ${id ? "actualizada" : "registrada"}.`, {
+    id: data.id,
+  });
 }
 
 export async function eliminarCompra(id: string): Promise<EstadoAccion> {
@@ -156,6 +173,15 @@ export async function eliminarCompra(id: string): Promise<EstadoAccion> {
   await borrarComprobante(supabase, previo?.adjunto_path);
   revalidar();
   return exito("Compra eliminada. La deuda se recalculó.");
+}
+
+/** TRM oficial de un día, para llenar los formularios. null si no se pudo consultar. */
+export async function consultarTRM(fecha: string): Promise<TRM | null> {
+  if (!fechaISO.safeParse(fecha).success) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims?.sub) return null;
+  return trmDelDia(fecha);
 }
 
 // ── Extractos ────────────────────────────────────────────────────────────
@@ -173,14 +199,14 @@ export async function guardarExtracto(_prev: EstadoAccion, formData: FormData): 
         .select("id")
         .single();
   if (error) {
-    if (error.code === "23505") return falla("Ya registraste un extracto con esa fecha de corte.");
+    if (error.code === "23505") return falla("Ya registraste un extracto con esa fecha de corte y esa moneda.");
     return falla(error);
   }
   revalidar();
   // RETURNING devuelve la fila antes del recálculo (trigger AFTER): se lee de nuevo.
   const { data: calc } = await supabase
     .from("extractos_tc")
-    .select("otros_generados, alerta")
+    .select("otros_generados, alerta, moneda")
     .eq("id", data.id)
     .single();
   const otros = Number(calc?.otros_generados ?? 0);
@@ -188,7 +214,7 @@ export async function guardarExtracto(_prev: EstadoAccion, formData: FormData): 
     calc?.alerta === "conciliacion_negativa"
       ? " Revisa: el banco cobra menos de lo que tienes registrado."
       : otros > 0
-        ? ` Otros cargos del periodo: ${formatearCOP(otros)}.`
+        ? ` Otros cargos del periodo: ${formatearMoneda(otros, (calc?.moneda ?? "COP") as Moneda)}.`
         : "";
   return exito(`Extracto ${id ? "actualizado" : "registrado"}.${detalle}`, { id: data.id });
 }
@@ -222,7 +248,8 @@ export async function guardarPago(_prev: EstadoAccion, formData: FormData): Prom
       : calc?.tipo_calculado === "alterno"
         ? " Es pago mínimo alterno: el banco difiere el saldo."
         : "";
-  return exito(`Pago de ${formatearCOP(p.monto)} ${id ? "actualizado" : "registrado"}.${aviso}`, { id: data.id });
+  const valor = p.moneda === "USD" ? formatearUSD(p.monto_origen ?? 0) : formatearCOP(p.monto);
+  return exito(`Pago de ${valor} ${id ? "actualizado" : "registrado"}.${aviso}`, { id: data.id });
 }
 
 export async function eliminarPago(id: string): Promise<EstadoAccion> {

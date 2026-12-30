@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { dolaresAPesos } from "@/lib/domain/dinero";
 import { type Insumos, leerInsumos, leerUmbrales, type Umbrales } from "@/lib/domain/salud";
 import { leerParamsPila, type ParamsPila } from "@/lib/domain/pila";
 import type { TipoMeta } from "@/lib/domain/metas";
@@ -124,7 +125,7 @@ export const obtenerDeudasPlan = cache(async (): Promise<DeudaPlan[]> => {
   const [tarjetas, deudas] = await Promise.all([
     supabase
       .from("v_estado_tarjetas")
-      .select("id, nombre, deuda_total, tasa_ea_ref, ultimo_pago_minimo, activa")
+      .select("id, nombre, deuda_total, tasa_ea_ref, ultimo_pago_minimo, ultimo_usd_pago_minimo, trm, activa")
       .eq("activa", true),
     supabase.from("v_estado_deudas").select("id, nombre, saldo_capital, tasa_ea, cuota, activa").eq("activa", true),
   ]);
@@ -135,7 +136,7 @@ export const obtenerDeudasPlan = cache(async (): Promise<DeudaPlan[]> => {
       .filter((t) => num(t.deuda_total) > 0)
       .map((t) => {
         const saldo = num(t.deuda_total);
-        const minimo = num(t.ultimo_pago_minimo);
+        const minimo = num(t.ultimo_pago_minimo) + dolaresAPesos(num(t.ultimo_usd_pago_minimo), num(t.trm));
         return {
           id: t.id!,
           nombre: t.nombre!,
@@ -164,14 +165,26 @@ export const obtenerDeudasPlan = cache(async (): Promise<DeudaPlan[]> => {
 /** Otros cargos (intereses, manejo, seguros) de cada tarjeta en los extractos del mes. */
 export const obtenerCargosTarjetasMes = cache(async (periodoId: string) => {
   const supabase = await createClient();
-  const [ext, tarjetas] = await Promise.all([
-    supabase.from("extractos_tc").select("tarjeta_id, otros_generados").eq("periodo_id", periodoId),
+  const [ext, dif, tarjetas] = await Promise.all([
+    supabase
+      .from("extractos_tc")
+      .select("tarjeta_id, otros_generados, otros_generados_cop")
+      .eq("periodo_id", periodoId),
+    supabase
+      .from("pagos_tc")
+      .select("tarjeta_id, diferencia_cambio, movimientos!inner(periodo_id)")
+      .eq("movimientos.periodo_id", periodoId)
+      .neq("diferencia_cambio", 0),
     supabase.from("v_estado_tarjetas").select("id, nombre, deuda_total, cupo, tasa_ea_ref, activa").eq("activa", true),
   ]);
   if (ext.error) throw new Error(ext.error.message);
+  if (dif.error) throw new Error(dif.error.message);
   if (tarjetas.error) throw new Error(tarjetas.error.message);
   const cargos = new Map<string, number>();
-  for (const x of ext.data ?? []) cargos.set(x.tarjeta_id, (cargos.get(x.tarjeta_id) ?? 0) + num(x.otros_generados));
+  const sumar = (id: string, valor: number) => cargos.set(id, (cargos.get(id) ?? 0) + valor);
+  // En dólares cuentan en pesos, junto con la diferencia en cambio de los pagos del mes.
+  for (const x of ext.data ?? []) sumar(x.tarjeta_id, num(x.otros_generados_cop ?? x.otros_generados));
+  for (const p of dif.data ?? []) sumar(p.tarjeta_id, num(p.diferencia_cambio));
   return (tarjetas.data ?? []).map((t) => ({
     id: t.id!,
     nombre: t.nombre!,

@@ -10,6 +10,7 @@ import {
   type ExtractoTC,
   extractoPendiente,
   fechaLimiteDeCorte,
+  libroDe,
   libroMayor,
   mejorDiaDeCompra,
   nivelUtilizacion,
@@ -64,6 +65,7 @@ describe("§9.1 ejemplo del doc 03 y sus tres escenarios", () => {
       imputado_otros: aOtros,
       imputado_capital: aCapital,
       saldo_a_favor: 0,
+      diferencia_cambio: 0,
     });
     expect(r.capital).toBe(capitalRestante);
     expect(r.otros).toBe(0);
@@ -273,6 +275,87 @@ describe("vistas previas y utilidades", () => {
   });
 });
 
+describe("libro en dólares (doc 03 §10)", () => {
+  const DATOS = {
+    compras: [
+      { ...COMPRAS[0], libro: "COP" },
+      // US$ 100 a 4.000: `monto` guarda los pesos.
+      {
+        id: "u1",
+        fecha: "2026-09-20",
+        tipo: "compra" as const,
+        monto: 400000,
+        monto_origen: 100,
+        libro: "USD",
+        num_cuotas: 4,
+      },
+    ],
+    extractos: [
+      { ...EXTRACTO_OCT, moneda: "COP" },
+      { ...EXTRACTO_OCT, id: "xu", moneda: "USD", pago_total_banco: 105, pago_minimo_banco: 30, trm: 3900 },
+    ],
+    pagos: [
+      { id: "pc", fecha: "2026-10-20", monto: 50000, moneda: "COP" },
+      { id: "pu", fecha: "2026-10-20", monto: 114000, monto_origen: 30, moneda: "USD" },
+    ],
+  };
+  const OPC_USD = { ...OPC, moneda: "USD" as const };
+
+  it("separa los libros y deja cada valor en su moneda", () => {
+    const usd = libroDe("USD", DATOS);
+    expect([usd.compras, usd.extractos, usd.pagos].map((l) => l.map((x) => x.id))).toEqual([["u1"], ["xu"], ["pu"]]);
+    expect(usd.compras[0]).toMatchObject({ monto: 100, monto_cop: 400000 });
+    expect(libroDe("COP", DATOS).pagos).toEqual([DATOS.pagos[0]]);
+  });
+
+  it("cuenta los cargos en pesos con la TRM del corte y la diferencia al pagar", () => {
+    const l = libroDe("USD", DATOS);
+    const r = libroMayor(l.compras, l.extractos, l.pagos, OPC_USD);
+    expect(r.extractos.xu).toMatchObject({
+      otros_generados: 5,
+      otros_generados_cop: 19500,
+      capital_facturado: 25,
+      minimo_estimado: 30,
+      estado: "minimo_cubierto",
+    });
+    // 114.000 pagados frente a 19.500 de cargos y 100.000 de capital ya contados.
+    expect(r.pagos.pu).toMatchObject({ imputado_otros: 5, imputado_capital: 25, diferencia_cambio: -5500 });
+    expect([r.capital, r.otros]).toEqual([75, 0]);
+  });
+
+  it("la tolerancia en dólares es de centavos, no de mil pesos", () => {
+    const l = libroDe("USD", { ...DATOS, pagos: [] });
+    const tipo = (monto: number) =>
+      simularPago(l.compras, l.extractos, l.pagos, { fecha: "2026-10-20", monto }, OPC_USD).tipo_calculado;
+    expect([29, 29.8, 30.2, 60, 104.8].map(tipo)).toEqual(["inferior_minimo", "minimo", "minimo", "otro", "total"]);
+    const e = { pagado: 29, minimo: 30, estado: "parcial" as const };
+    expect(extractoCubierto({ ...e, moneda: "USD" })).toBe(false);
+    expect(extractoCubierto({ ...e, pagado: 29.7, moneda: "USD" })).toBe(true);
+  });
+
+  it("los pagos del mes no mezclan monedas", () => {
+    const t = {
+      id: "v",
+      nombre: "Master",
+      activa: true,
+      dia_corte: 15,
+      dia_limite_pago: 5,
+      deuda_total: 900000,
+      primera_actividad: "2026-10-01",
+      ultimo_corte: null,
+    };
+    const cuotas = [
+      { tarjeta_id: "v", corte: "2026-12-15", valor: 80000 },
+      { tarjeta_id: "v", corte: "2026-12-15", valor: 12.5, moneda: "USD" as const },
+    ];
+    const r = pagosTarjetaDelMes("2026-12", "2026-12-30", [t, { ...t, deuda_total: 40, moneda: "USD" }], [], cuotas);
+    expect(r.map((p) => [p.moneda, p.minimo])).toEqual([
+      ["COP", 80000],
+      ["USD", 12.5],
+    ]);
+  });
+});
+
 describe("pagosTarjetaDelMes", () => {
   const visa = {
     id: "v",
@@ -306,6 +389,7 @@ describe("pagosTarjetaDelMes", () => {
       {
         tarjeta_id: "v",
         nombre: "Visa",
+        moneda: "COP",
         corte: "2026-12-15",
         limite: "2027-01-05",
         situacion: "vence_despues",

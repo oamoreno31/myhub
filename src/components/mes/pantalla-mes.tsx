@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { CategoriaBasica } from "@/lib/categorias";
 import type { ObligacionMesUI } from "@/lib/datos";
-import { formatearCOP } from "@/lib/domain/dinero";
+import { formatearCOP, formatearUSD } from "@/lib/domain/dinero";
 import {
   agruparObligaciones,
   ESTADOS,
@@ -332,9 +332,9 @@ function FilaObligacion({
   // En tarjetas, "pagada" = mínimo cubierto; se distingue cuando se pagó el total del extracto.
   const etiquetaEstado =
     o.tarjeta_id && estaPagada(o)
-      ? o.pago_total_tc !== null && o.pagado >= o.pago_total_tc - 1000
+      ? o.estado_tc === "pagado_total"
         ? "Pago total"
-        : o.pago_minimo_tc !== null && o.monto_esperado < o.pago_minimo_tc
+        : o.estado_tc === "alterno_cubierto"
           ? "Alterno cubierto"
           : "Mínimo cubierto"
       : etiquetaBase;
@@ -356,7 +356,9 @@ function FilaObligacion({
     o.resolucion === "arrastrada" ? "Pasó al mes siguiente" : null,
     o.arrastrada_de_id ? o.nota : null,
     esTarjeta && o.pago_total_tc !== null && !o.resolucion
-      ? `Mínimo · total ${formatearCOP(o.pago_total_tc)}`
+      ? o.pago_total_usd !== null && o.pago_minimo_usd !== null
+        ? `Mínimo ${formatearUSD(o.pago_minimo_usd)} · total ${formatearUSD(o.pago_total_usd)}`
+        : `Mínimo · total ${formatearCOP(o.pago_total_tc)}`
       : !o.resolucion && !o.arrastrada_de_id
         ? o.categoria_nombre
         : null,
@@ -370,8 +372,15 @@ function FilaObligacion({
       className={cn("flex items-center gap-3 border-t py-3", pendiente && "opacity-60", o.resolucion && "opacity-75")}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={cn("truncate font-bold", o.resolucion === "omitida" && "line-through")}>{o.nombre}</span>
-        <span className="truncate text-xs text-muted-foreground">{detalle}</span>
+        <span
+          className={cn(
+            "line-clamp-3 font-bold [overflow-wrap:anywhere] sm:line-clamp-1",
+            o.resolucion === "omitida" && "line-through",
+          )}
+        >
+          {o.nombre}
+        </span>
+        <span className="line-clamp-2 text-xs text-muted-foreground sm:line-clamp-1">{detalle}</span>
         {!compacta ? (
           <span className="text-xs text-muted-foreground sm:hidden">
             {o.fecha_vencimiento.slice(8)}/{o.fecha_vencimiento.slice(5, 7)} ·{" "}
@@ -409,7 +418,9 @@ function FilaObligacion({
       <div className="flex items-center gap-1">
         {puedePagar && esTarjeta ? (
           <Button size="sm" asChild className="min-w-18">
-            <Link href={`/tarjetas/${o.tarjeta_id}?pagar=1`}>Pagar</Link>
+            <Link href={`/tarjetas/${o.tarjeta_id}?pagar=1${o.pago_total_usd !== null ? "&moneda=USD" : ""}`}>
+              Pagar
+            </Link>
           </Button>
         ) : puedePagar && esDeuda ? (
           <Button size="sm" asChild className="min-w-18">

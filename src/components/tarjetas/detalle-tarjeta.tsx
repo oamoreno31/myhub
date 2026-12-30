@@ -43,7 +43,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { CategoriaBasica } from "@/lib/categorias";
 import type { EstadoAccion } from "@/lib/acciones";
-import { formatearCOP } from "@/lib/domain/dinero";
+import { formatearCOP, formatearMoneda, formatearUSD, type Moneda } from "@/lib/domain/dinero";
 import { etiquetaRelativa } from "@/lib/domain/obligaciones";
 import {
   ETIQUETA_TIPO_COMPRA,
@@ -53,7 +53,7 @@ import {
   proximoCorte,
   ultimoCorte,
 } from "@/lib/domain/tarjetas";
-import type { CompraUI, DetalleTarjeta, ExtractoUI, PagoUI } from "@/lib/tarjetas";
+import type { CompraUI, DetalleTarjeta, ExtractoResumen, ExtractoUI, PagoUI } from "@/lib/tarjetas";
 import { cn } from "@/lib/utils";
 import {
   CompraForm,
@@ -77,8 +77,8 @@ const PESTANAS: { clave: Pestana; etiqueta: string }[] = [
 
 type Hoja =
   | { tipo: "compra"; compra?: CompraUI }
-  | { tipo: "extracto"; extracto?: ExtractoUI }
-  | { tipo: "pago"; pago?: PagoUI }
+  | { tipo: "extracto"; extracto?: ExtractoUI; moneda?: Moneda }
+  | { tipo: "pago"; pago?: PagoUI; moneda?: Moneda }
   | { tipo: "tarjeta" }
   | null;
 
@@ -93,12 +93,14 @@ export function DetalleTarjetaPantalla({
   cuentas: CuentaPago[];
   categorias: CategoriaBasica[];
   hoy: string;
-  inicial: { pestana?: Pestana; hoja?: "pago" | "extracto" | "compra" };
+  inicial: { pestana?: Pestana; hoja?: "pago" | "extracto" | "compra"; moneda?: Moneda };
 }) {
   const { tarjeta: t, compras, extractos, pagos, cuotas } = detalle;
   const router = useRouter();
   const [pestana, setPestana] = useState<Pestana>(inicial.pestana ?? "resumen");
-  const [hoja, setHoja] = useState<Hoja>(inicial.hoja && t.activa ? { tipo: inicial.hoja } : null);
+  const [hoja, setHoja] = useState<Hoja>(
+    inicial.hoja && t.activa ? { tipo: inicial.hoja, moneda: inicial.moneda } : null,
+  );
   const [pendiente, startTransition] = useTransition();
 
   const opcion: TarjetaOpcion = {
@@ -109,6 +111,7 @@ export function DetalleTarjetaPantalla({
     cupo: t.cupo,
     cupo_disponible: t.cupo_disponible,
     cuenta_pago_default_id: t.cuenta_pago_default_id,
+    maneja_usd: t.maneja_usd,
   };
   const libro: Libro = { compras, extractos, pagos };
   const cerrarHoja = () => setHoja(null);
@@ -121,14 +124,18 @@ export function DetalleTarjetaPantalla({
       } else toast.error(r.error);
     });
 
-  const u = t.ultimo_extracto;
-  const faltaExtracto = extractoPendiente(hoy, t.dia_corte, extractos, t.primera_actividad);
+  const extractosDe = (m: Moneda) => extractos.filter((e) => e.moneda === m);
+  const faltantes = (
+    [
+      ["COP", extractoPendiente(hoy, t.dia_corte, extractosDe("COP"), t.primera_actividad)],
+      ["USD", t.usd ? extractoPendiente(hoy, t.dia_corte, extractosDe("USD"), t.usd.primera_actividad) : null],
+    ] as const
+  ).flatMap(([moneda, corte]) => (corte ? [{ moneda, corte }] : []));
   const corteSiguiente = proximoCorte(hoy, t.dia_corte);
-  const facturaSiguiente = cuotas
-    .filter((q) => q.corte.slice(0, 7) === corteSiguiente.slice(0, 7))
-    .reduce((a, q) => a + q.valor, 0);
-  const alternoVigente = extractos.find((e) => e.id === u?.id)?.pago_alterno_banco ?? null;
-  const vencido = Boolean(u && u.fecha_limite_pago < hoy && !extractoCubierto({ ...u, minimo: u.pago_minimo }));
+  const facturaSiguiente = (m: Moneda) =>
+    cuotas
+      .filter((q) => q.moneda === m && q.corte.slice(0, 7) === corteSiguiente.slice(0, 7))
+      .reduce((a, q) => a + q.valor, 0);
 
   const tituloHoja =
     hoja?.tipo === "compra"
@@ -221,18 +228,21 @@ export function DetalleTarjetaPantalla({
         </div>
       </div>
 
-      {faltaExtracto && t.activa ? (
-        <button
-          type="button"
-          onClick={() => setHoja({ tipo: "extracto" })}
-          className="flex items-center gap-2 rounded-xl bg-warning-soft px-4 py-3 text-left text-sm font-semibold text-warning hover:underline"
-        >
-          <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
-          Ya pasó el corte del {fechaCorta(faltaExtracto)}: registra el extracto para saber cuánto pagar y qué te
-          cobraron.
-          <span className="ml-auto whitespace-nowrap">Registrar →</span>
-        </button>
-      ) : null}
+      {t.activa
+        ? faltantes.map((f) => (
+            <button
+              key={f.moneda}
+              type="button"
+              onClick={() => setHoja({ tipo: "extracto", moneda: f.moneda })}
+              className="flex items-center gap-2 rounded-xl bg-warning-soft px-4 py-3 text-left text-sm font-semibold text-warning hover:underline"
+            >
+              <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
+              Ya pasó el corte del {fechaCorta(f.corte)}: registra el extracto{f.moneda === "USD" ? " en dólares" : ""}{" "}
+              para saber cuánto pagar y qué te cobraron.
+              <span className="ml-auto whitespace-nowrap">Registrar →</span>
+            </button>
+          ))
+        : null}
 
       <Pestanas
         etiqueta="Secciones de la tarjeta"
@@ -244,67 +254,73 @@ export function DetalleTarjetaPantalla({
       <div role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`tab-${pestana}`} className="flex flex-col gap-4">
         {pestana === "resumen" ? (
           <>
-            <Card className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <Dato
-                etiqueta="Deuda total"
-                valor={t.deuda_total}
-                tono={t.deuda_total < 0 ? "text-success" : undefined}
-                detalle={t.deuda_total < 0 ? "Saldo a tu favor" : undefined}
-              />
-              <Dato etiqueta="Capital" valor={t.capital} detalle="Compras − abonos a capital" />
-              <Dato
-                etiqueta="Otros cargos pendientes"
-                valor={t.otros_pendientes}
-                tono={t.otros_pendientes > 0 ? "text-warning" : undefined}
-                detalle="Intereses, manejo, seguros"
-              />
-              <Dato etiqueta="Cupo disponible" valor={t.cupo_disponible} detalle={`de ${formatearCOP(t.cupo)}`} />
-              <div className="col-span-2 lg:col-span-4">
-                <BarraUtilizacion utilizacion={t.utilizacion} cupo={t.cupo} />
-              </div>
-            </Card>
+            {t.usd ? (
+              <>
+                <Card className="grid grid-cols-2 gap-4">
+                  <Dato
+                    etiqueta="Deuda total en pesos"
+                    valor={t.deuda_total}
+                    tono={t.deuda_total < 0 ? "text-success" : undefined}
+                    detalle={
+                      t.usd.trm && t.usd.trm_fecha
+                        ? `Dólares a ${formatearCOP(t.usd.trm)} (TRM del ${fechaCorta(t.usd.trm_fecha)})`
+                        : undefined
+                    }
+                  />
+                  <Dato etiqueta="Cupo disponible" valor={t.cupo_disponible} detalle={`de ${formatearCOP(t.cupo)}`} />
+                  <div className="col-span-2">
+                    <BarraUtilizacion utilizacion={t.utilizacion} cupo={t.cupo} />
+                  </div>
+                </Card>
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <DeudaMoneda titulo="Deuda en pesos" moneda="COP" capital={t.capital} otros={t.otros_pendientes} />
+                  <DeudaMoneda
+                    titulo="Deuda en dólares"
+                    moneda="USD"
+                    capital={t.usd.capital}
+                    otros={t.usd.otros_pendientes}
+                  />
+                </div>
+              </>
+            ) : (
+              <Card className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <Dato
+                  etiqueta="Deuda total"
+                  valor={t.deuda_total}
+                  tono={t.deuda_total < 0 ? "text-success" : undefined}
+                  detalle={t.deuda_total < 0 ? "Saldo a tu favor" : undefined}
+                />
+                <Dato etiqueta="Capital" valor={t.capital} detalle="Compras − abonos a capital" />
+                <Dato
+                  etiqueta="Otros cargos pendientes"
+                  valor={t.otros_pendientes}
+                  tono={t.otros_pendientes > 0 ? "text-warning" : undefined}
+                  detalle="Intereses, manejo, seguros"
+                />
+                <Dato etiqueta="Cupo disponible" valor={t.cupo_disponible} detalle={`de ${formatearCOP(t.cupo)}`} />
+                <div className="col-span-2 lg:col-span-4">
+                  <BarraUtilizacion utilizacion={t.utilizacion} cupo={t.cupo} />
+                </div>
+              </Card>
+            )}
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <Card className="gap-3">
-                <h2 className="text-xs font-extrabold tracking-wider text-muted-foreground uppercase">
-                  Último extracto
-                </h2>
-                {u ? (
-                  <>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-bold">Corte {fechaMedia(u.fecha_corte)}</span>
-                      <EstadoExtractoBadge estado={u.estado} vencido={vencido} />
-                    </div>
-                    <Fila etiqueta="Pago total" valor={formatearCOP(u.pago_total)} />
-                    <Fila etiqueta="Pago mínimo" valor={formatearCOP(u.pago_minimo)} />
-                    {alternoVigente ? (
-                      <Fila etiqueta="Pago mínimo alterno" valor={formatearCOP(alternoVigente)} />
-                    ) : null}
-                    <Fila etiqueta="Ya pagado" valor={formatearCOP(u.pagado)} />
-                    <Fila
-                      etiqueta="Fecha límite"
-                      valor={`${fechaCorta(u.fecha_limite_pago)} · ${etiquetaRelativa(u.fecha_limite_pago, hoy)}`}
-                    />
-                    {u.alerta ? (
-                      <p className="flex gap-2 rounded-lg bg-warning-soft px-3 py-2 text-sm font-semibold text-warning">
-                        <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
-                        {u.alerta === "conciliacion_negativa"
-                          ? "El banco cobró menos de lo registrado: revisa compras y devoluciones."
-                          : "El desglose no explica todos los otros cargos."}
-                      </p>
-                    ) : null}
-                    {t.activa && u.estado !== "pagado_total" ? (
-                      <Button onClick={() => setHoja({ tipo: "pago" })} className="self-start">
-                        <WalletIcon /> Registrar pago
-                      </Button>
-                    ) : null}
-                  </>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    Cuando llegue el extracto, registra el pago total y el mínimo: la app deduce los otros cargos.
-                  </p>
-                )}
-              </Card>
+              <UltimoExtracto
+                titulo={t.usd ? "Último extracto en pesos" : "Último extracto"}
+                u={t.ultimo_extracto}
+                alterno={extractos.find((e) => e.id === t.ultimo_extracto?.id)?.pago_alterno_banco ?? null}
+                hoy={hoy}
+                onPagar={t.activa ? () => setHoja({ tipo: "pago", moneda: "COP" }) : undefined}
+              />
+              {t.usd ? (
+                <UltimoExtracto
+                  titulo="Último extracto en dólares"
+                  u={t.usd.ultimo_extracto}
+                  alterno={extractos.find((e) => e.id === t.usd?.ultimo_extracto?.id)?.pago_alterno_banco ?? null}
+                  hoy={hoy}
+                  onPagar={t.activa ? () => setHoja({ tipo: "pago", moneda: "USD" }) : undefined}
+                />
+              ) : null}
 
               <Card className="gap-3">
                 <h2 className="text-xs font-extrabold tracking-wider text-muted-foreground uppercase">Próximo corte</h2>
@@ -312,7 +328,8 @@ export function DetalleTarjetaPantalla({
                   etiqueta="Fecha"
                   valor={`${fechaMedia(corteSiguiente)} · ${etiquetaRelativa(corteSiguiente, hoy)}`}
                 />
-                <Fila etiqueta="Capital que se facturará (cuotas)" valor={formatearCOP(facturaSiguiente)} />
+                <Fila etiqueta="Capital que se facturará (cuotas)" valor={formatearCOP(facturaSiguiente("COP"))} />
+                {t.usd ? <Fila etiqueta="Cuotas en dólares" valor={formatearUSD(facturaSiguiente("USD"))} /> : null}
                 <Fila etiqueta="Último corte" valor={fechaMedia(ultimoCorte(hoy, t.dia_corte))} />
                 <Fila etiqueta="Mejor día para comprar" valor={`día ${mejorDiaDeCompra(t.dia_corte)}`} />
                 <div className="border-t pt-3">
@@ -354,11 +371,17 @@ export function DetalleTarjetaPantalla({
                     fechaCorta(c.fecha),
                     c.tipo === "compra" ? c.categoria_nombre : ETIQUETA_TIPO_COMPRA[c.tipo],
                     c.tipo === "avance" && c.cuenta_destino_nombre ? `→ ${c.cuenta_destino_nombre}` : null,
-                    c.moneda === "USD" && c.monto_origen ? `US$ ${c.monto_origen}` : null,
+                    c.libro === "USD"
+                      ? `gasto ${formatearCOP(Math.abs(c.monto))}`
+                      : c.moneda === "USD" && c.monto_origen
+                        ? formatearUSD(c.monto_origen)
+                        : null,
                   ]
                     .filter(Boolean)
                     .join(" · ")}
-                  valor={`${signo} ${formatearCOP(Math.abs(Number(c.monto)))}`}
+                  valor={`${signo} ${
+                    c.libro === "USD" ? formatearUSD(Math.abs(c.monto_origen ?? 0)) : formatearCOP(Math.abs(c.monto))
+                  }`}
                   tonoValor={signo === "−" ? "text-success" : undefined}
                   chips={
                     <>
@@ -382,7 +405,25 @@ export function DetalleTarjetaPantalla({
           </Lista>
         ) : null}
 
-        {pestana === "cuotas" ? <PanelCuotas cuotas={detalle.cuotas} hoy={hoy} diaCorte={t.dia_corte} /> : null}
+        {pestana === "cuotas" ? (
+          t.usd ? (
+            (["COP", "USD"] as const).map((m) => (
+              <section key={m} className="flex flex-col gap-3">
+                <h2 className="text-xs font-extrabold tracking-wider text-muted-foreground uppercase">
+                  {m === "USD" ? "En dólares" : "En pesos"}
+                </h2>
+                <PanelCuotas
+                  cuotas={cuotas.filter((q) => q.moneda === m)}
+                  moneda={m}
+                  hoy={hoy}
+                  diaCorte={t.dia_corte}
+                />
+              </section>
+            ))
+          ) : (
+            <PanelCuotas cuotas={cuotas} moneda="COP" hoy={hoy} diaCorte={t.dia_corte} />
+          )
+        ) : null}
 
         {pestana === "extractos" ? (
           <Lista
@@ -399,17 +440,18 @@ export function DetalleTarjetaPantalla({
                   key={e.id}
                   onClick={cerrado || !t.activa ? undefined : () => setHoja({ tipo: "extracto", extracto: e })}
                   titulo={`Corte ${fechaMedia(e.fecha_corte)}`}
-                  sub={`Total ${formatearCOP(e.pago_total_banco)} · mínimo ${formatearCOP(e.pago_minimo_banco)}${e.pago_alterno_banco ? ` · alterno ${formatearCOP(e.pago_alterno_banco)}` : ""} · pagar antes del ${fechaCorta(e.fecha_limite_pago)}`}
+                  sub={`Total ${formatearMoneda(e.pago_total_banco, e.moneda)} · mínimo ${formatearMoneda(e.pago_minimo_banco, e.moneda)}${e.pago_alterno_banco ? ` · alterno ${formatearMoneda(e.pago_alterno_banco, e.moneda)}` : ""} · pagar antes del ${fechaCorta(e.fecha_limite_pago)}`}
                   valor={
                     <span className="flex flex-col items-end">
                       <span className={e.otros_generados > 0 ? "text-warning" : undefined}>
-                        {formatearCOP(e.otros_generados)}
+                        {formatearMoneda(e.otros_generados, e.moneda)}
                       </span>
                       <span className="text-[11px] font-semibold text-muted-foreground">otros cargos</span>
                     </span>
                   }
                   chips={
                     <>
+                      {e.moneda === "USD" ? <Badge variant="info">US$</Badge> : null}
                       <EstadoExtractoBadge estado={e.estado} vencido={vence} />
                       {e.alerta ? <Badge variant="warning">! Revisar</Badge> : null}
                       {cerrado ? (
@@ -436,9 +478,15 @@ export function DetalleTarjetaPantalla({
                   onClick={cerrado || !t.activa ? undefined : () => setHoja({ tipo: "pago", pago: p })}
                   titulo={`${fechaMedia(p.fecha)} · desde ${p.cuenta_origen_nombre}`}
                   sub={[
-                    `${formatearCOP(p.imputado_otros)} a otros cargos`,
-                    `${formatearCOP(p.imputado_capital)} a capital`,
-                    p.saldo_a_favor > 0 ? `${formatearCOP(p.saldo_a_favor)} a favor` : null,
+                    p.monto_origen !== null && p.trm !== null
+                      ? `${formatearUSD(p.monto_origen)} a ${formatearCOP(p.trm)}`
+                      : null,
+                    `${formatearMoneda(p.imputado_otros, p.moneda)} a otros cargos`,
+                    `${formatearMoneda(p.imputado_capital, p.moneda)} a capital`,
+                    p.saldo_a_favor > 0 ? `${formatearMoneda(p.saldo_a_favor, p.moneda)} a favor` : null,
+                    p.diferencia_cambio !== 0
+                      ? `diferencia en cambio ${formatearCOP(p.diferencia_cambio, { signo: true })}`
+                      : null,
                     p.nota,
                   ]
                     .filter(Boolean)
@@ -487,6 +535,7 @@ export function DetalleTarjetaPantalla({
                 <ExtractoForm
                   tarjeta={opcion}
                   libro={libro}
+                  moneda={hoja.moneda}
                   extracto={hoja.extracto}
                   hoy={hoy}
                   onGuardado={cerrarHoja}
@@ -505,6 +554,7 @@ export function DetalleTarjetaPantalla({
                 <PagoForm
                   tarjeta={opcion}
                   libro={libro}
+                  moneda={hoja.moneda}
                   pago={hoja.pago ? { ...hoja.pago, monto: Number(hoja.pago.monto) } : undefined}
                   cuentas={cuentas}
                   hoy={hoy}
@@ -526,6 +576,89 @@ export function DetalleTarjetaPantalla({
         )}
       </HojaFormulario>
     </div>
+  );
+}
+
+/** Capital y otros cargos de una de las dos deudas. */
+function DeudaMoneda({
+  titulo,
+  moneda,
+  capital,
+  otros,
+}: {
+  titulo: string;
+  moneda: Moneda;
+  capital: number;
+  otros: number;
+}) {
+  const total = capital + otros;
+  return (
+    <Card className="gap-3">
+      <h2 className="text-xs font-extrabold tracking-wider text-muted-foreground uppercase">{titulo}</h2>
+      <span className={cn("text-xl font-bold", total < 0 && "text-success")}>{formatearMoneda(total, moneda)}</span>
+      {total < 0 ? <span className="text-xs text-muted-foreground">Saldo a tu favor</span> : null}
+      <Fila etiqueta="Capital" valor={formatearMoneda(capital, moneda)} />
+      <Fila
+        etiqueta="Otros cargos pendientes"
+        valor={<span className={otros > 0 ? "text-warning" : undefined}>{formatearMoneda(otros, moneda)}</span>}
+      />
+    </Card>
+  );
+}
+
+function UltimoExtracto({
+  titulo,
+  u,
+  alterno,
+  hoy,
+  onPagar,
+}: {
+  titulo: string;
+  u: ExtractoResumen | null;
+  alterno: number | string | null;
+  hoy: string;
+  onPagar?: () => void;
+}) {
+  return (
+    <Card className="gap-3">
+      <h2 className="text-xs font-extrabold tracking-wider text-muted-foreground uppercase">{titulo}</h2>
+      {u ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold">Corte {fechaMedia(u.fecha_corte)}</span>
+            <EstadoExtractoBadge
+              estado={u.estado}
+              vencido={u.fecha_limite_pago < hoy && !extractoCubierto({ ...u, minimo: u.pago_minimo })}
+            />
+          </div>
+          <Fila etiqueta="Pago total" valor={formatearMoneda(u.pago_total, u.moneda)} />
+          <Fila etiqueta="Pago mínimo" valor={formatearMoneda(u.pago_minimo, u.moneda)} />
+          {alterno ? <Fila etiqueta="Pago mínimo alterno" valor={formatearMoneda(alterno, u.moneda)} /> : null}
+          <Fila etiqueta="Ya pagado" valor={formatearMoneda(u.pagado, u.moneda)} />
+          <Fila
+            etiqueta="Fecha límite"
+            valor={`${fechaCorta(u.fecha_limite_pago)} · ${etiquetaRelativa(u.fecha_limite_pago, hoy)}`}
+          />
+          {u.alerta ? (
+            <p className="flex gap-2 rounded-lg bg-warning-soft px-3 py-2 text-sm font-semibold text-warning">
+              <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
+              {u.alerta === "conciliacion_negativa"
+                ? "El banco cobró menos de lo registrado: revisa compras y devoluciones."
+                : "El desglose no explica todos los otros cargos."}
+            </p>
+          ) : null}
+          {onPagar && u.estado !== "pagado_total" ? (
+            <Button onClick={onPagar} className="self-start">
+              <WalletIcon /> Registrar pago
+            </Button>
+          ) : null}
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Cuando llegue el extracto, registra el pago total y el mínimo: la app deduce los otros cargos.
+        </p>
+      )}
+    </Card>
   );
 }
 
@@ -610,7 +743,17 @@ function FilaLista({
   );
 }
 
-function PanelCuotas({ cuotas, hoy, diaCorte }: { cuotas: DetalleTarjeta["cuotas"]; hoy: string; diaCorte: number }) {
+function PanelCuotas({
+  cuotas,
+  moneda,
+  hoy,
+  diaCorte,
+}: {
+  cuotas: DetalleTarjeta["cuotas"];
+  moneda: Moneda;
+  hoy: string;
+  diaCorte: number;
+}) {
   const desde = proximoCorte(hoy, diaCorte);
   const futuras = cuotas.filter((q) => q.corte >= desde && q.valor > 0);
   const porCorte = new Map<string, typeof futuras>();
@@ -630,7 +773,7 @@ function PanelCuotas({ cuotas, hoy, diaCorte }: { cuotas: DetalleTarjeta["cuotas
     <div className="flex flex-col gap-4">
       <Card className="gap-1">
         <span className="text-xs font-semibold text-muted-foreground">Capital comprometido en cuotas futuras</span>
-        <span className="text-xl font-bold">{formatearCOP(total)}</span>
+        <span className="text-xl font-bold">{formatearMoneda(total, moneda)}</span>
         <span className="text-xs text-muted-foreground">
           Solo capital: los intereses de cada cuota llegan como otros cargos en el extracto.
         </span>
@@ -641,7 +784,12 @@ function PanelCuotas({ cuotas, hoy, diaCorte }: { cuotas: DetalleTarjeta["cuotas
             <h3 className="text-sm font-bold">
               {mesLargo(corte)} <span className="font-normal text-muted-foreground">· corte {fechaCorta(corte)}</span>
             </h3>
-            <span className="text-sm font-bold">{formatearCOP(lista.reduce((a, q) => a + q.valor, 0))}</span>
+            <span className="text-sm font-bold">
+              {formatearMoneda(
+                lista.reduce((a, q) => a + q.valor, 0),
+                moneda,
+              )}
+            </span>
           </div>
           <ul>
             {lista.map((q) => (
@@ -651,7 +799,8 @@ function PanelCuotas({ cuotas, hoy, diaCorte }: { cuotas: DetalleTarjeta["cuotas
               >
                 <span className="min-w-0 truncate">{q.descripcion}</span>
                 <span className="whitespace-nowrap text-muted-foreground">
-                  {q.numero}/{q.num_cuotas} · <strong className="text-foreground">{formatearCOP(q.valor)}</strong>
+                  {q.numero}/{q.num_cuotas} ·{" "}
+                  <strong className="text-foreground">{formatearMoneda(q.valor, moneda)}</strong>
                 </span>
               </li>
             ))}

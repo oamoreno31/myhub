@@ -14,7 +14,7 @@ import { Select } from "@/components/ui/select";
 import { useAccion } from "@/hooks/use-accion";
 import { buscarOpcion, type CategoriaBasica, opcionesCategorias } from "@/lib/categorias";
 import { cuentaPorDefecto } from "@/lib/cuentas";
-import { formatearCOP } from "@/lib/domain/dinero";
+import { dolaresAPesos, formatearCOP, formatearMoneda, formatearUSD, type Moneda } from "@/lib/domain/dinero";
 import {
   type CompraTC,
   corteDeCompra,
@@ -22,13 +22,16 @@ import {
   ETIQUETA_TIPO_PAGO,
   type ExtractoTC,
   fechaLimiteDeCorte,
+  libroDe,
   mejorDiaDeCompra,
   type PagoTC,
   simularExtracto,
   simularPago,
   type TipoCompra,
+  toleranciaDe,
   ultimoCorte,
 } from "@/lib/domain/tarjetas";
+import { CampoTRM } from "./campo-trm";
 
 // ── Tipos compartidos ────────────────────────────────────────────────────
 
@@ -42,6 +45,8 @@ export type TarjetaOpcion = {
   cupo: number;
   cupo_disponible: number;
   cuenta_pago_default_id: string | null;
+  /** ¿Lleva una deuda en dólares aparte de la de pesos? */
+  maneja_usd: boolean;
 };
 
 export type TarjetaEditable = TarjetaOpcion & {
@@ -52,7 +57,17 @@ export type TarjetaEditable = TarjetaOpcion & {
   cuota_manejo_ref: number | null;
 };
 
-export type Libro = { compras: CompraTC[]; extractos: ExtractoTC[]; pagos: PagoTC[] };
+/** Todo lo registrado en la tarjeta, con los dos libros (`libroDe` separa el de cada moneda). */
+export type Libro = {
+  compras: (CompraTC & { libro: Moneda; monto_origen: number | null })[];
+  extractos: (ExtractoTC & { moneda: Moneda })[];
+  pagos: (PagoTC & { moneda: Moneda; monto_origen: number | null })[];
+};
+
+const MONEDAS: { valor: Moneda; etiqueta: string }[] = [
+  { valor: "COP", etiqueta: "Pesos" },
+  { valor: "USD", etiqueta: "Dólares" },
+];
 
 export type CompraEditable = {
   id: string;
@@ -66,18 +81,23 @@ export type CompraEditable = {
   descripcion: string | null;
   comercio: string | null;
   moneda: string;
+  libro?: Moneda;
   monto_origen: number | null;
   trm: number | null;
   reembolsable: boolean;
   adjunto_path?: string | null;
 };
 
-export type ExtractoEditable = ExtractoTC & { id: string };
+export type ExtractoEditable = ExtractoTC & { id: string; moneda: Moneda; trm: number | null };
 
 export type PagoEditable = {
   id: string;
   fecha: string;
+  /** Pesos que salieron de la cuenta. */
   monto: number;
+  moneda: Moneda;
+  monto_origen: number | null;
+  trm: number | null;
   cuenta_origen_id: string;
   tipo_elegido: string;
   nota: string | null;
@@ -103,6 +123,7 @@ export function TarjetaForm({
   const [tasa, setTasa] = useState(
     tarjeta?.tasa_ea_ref ? String(Math.round(tarjeta.tasa_ea_ref * 10000) / 100).replace(".", ",") : "",
   );
+  const [usd, setUsd] = useState(tarjeta?.maneja_usd ?? false);
   const tasaNum = Number(tasa.replace(",", "."));
   const mensual = tasa && Number.isFinite(tasaNum) && tasaNum > 0 ? ((1 + tasaNum / 100) ** (1 / 12) - 1) * 100 : null;
   const diasParaPagar = (() => {
@@ -227,12 +248,26 @@ export function TarjetaForm({
           ))}
         </Select>
       </Campo>
+      <div className="flex flex-col">
+        <Casilla name="maneja_usd" checked={usd} onChange={(e) => setUsd(e.target.checked)}>
+          Maneja deuda en dólares
+        </Casilla>
+        <p className="text-xs text-muted-foreground">
+          Actívalo solo si tu banco te manda un extracto en dólares aparte. Si te cobra todo en pesos, déjalo apagado.
+        </p>
+      </div>
       <VistaPrevia>
         <span>
           Las compras hasta el día <strong>{diaCorte}</strong> entran en ese corte; tienes unos{" "}
           <strong>{diasParaPagar} días</strong> para pagar. Mejor día para comprar: el{" "}
           <strong>{mejorDiaDeCompra(diaCorte)}</strong>.
         </span>
+        {usd ? (
+          <span>
+            Llevarás dos deudas, pesos y dólares, cada una con su extracto y su pago mínimo.
+            {tarjeta && !tarjeta.maneja_usd ? " Lo que ya registraste se queda en pesos." : ""}
+          </span>
+        ) : null}
       </VistaPrevia>
       <BotonGuardar pendiente={pendiente}>{tarjeta ? "Guardar cambios" : "Crear tarjeta"}</BotonGuardar>
     </form>
@@ -283,25 +318,37 @@ export function CompraForm({
   const conCuotas = tipo === "compra" || tipo === "avance";
   const conCategoria = tipo === "compra" || tipo === "devolucion";
 
-  const montoEfectivo = moneda === "USD" && montoUsd && trm ? Math.round(montoUsd * trm * 100) / 100 : monto;
+  // Una compra vieja en dólares que se cobró en pesos se queda en la deuda en pesos.
+  const separaDolares = compra?.libro === "USD" || (Boolean(tarjeta?.maneja_usd) && compra?.moneda !== "USD");
+  const enUsd = moneda === "USD" && (separaDolares || tipo === "compra" || compra?.moneda === "USD");
+  const libro: Moneda = separaDolares && enUsd ? "USD" : "COP";
+  const montoEfectivo = enUsd ? (montoUsd && trm ? dolaresAPesos(montoUsd, trm) : null) : monto;
+  const montoLibro = libro === "USD" ? montoUsd : montoEfectivo;
 
   let vista: ReactNode = null;
-  if (tarjeta && montoEfectivo && montoEfectivo > 0 && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+  if (tarjeta && montoEfectivo && montoEfectivo > 0 && montoLibro && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
     if (tipo === "ajuste") {
       vista = (
         <span>
-          El capital de {tarjeta.nombre} {signo === "+" ? "sube" : "baja"} {formatearCOP(montoEfectivo)}. No se factura
-          en ningún corte; úsalo solo para cuadrar diferencias.
+          El capital de {tarjeta.nombre} {signo === "+" ? "sube" : "baja"} {formatearMoneda(montoLibro, libro)}. No se
+          factura en ningún corte; úsalo solo para cuadrar diferencias.
         </span>
       );
     } else {
       const n = conCuotas ? cuotas : 1;
-      const q = cuotasDeCompra({ id: "x", fecha, tipo, monto: montoEfectivo, num_cuotas: n }, tarjeta.dia_corte);
+      const q = cuotasDeCompra({ id: "x", fecha, tipo, monto: montoLibro, num_cuotas: n }, tarjeta.dia_corte);
       const previo = compra ? Math.abs(compra.monto) * (compra.tipo === "devolucion" ? -1 : 1) : 0;
       const efecto = tipo === "devolucion" ? -montoEfectivo : montoEfectivo;
       const disponible = tarjeta.cupo_disponible + previo - efecto;
+
       vista = (
         <>
+          {libro === "USD" ? (
+            <Linea
+              etiqueta={tipo === "devolucion" ? "Baja tu deuda en dólares" : "Se suma a tu deuda en dólares"}
+              valor={<strong>{formatearUSD(montoLibro)}</strong>}
+            />
+          ) : null}
           <Linea
             etiqueta={tipo === "devolucion" ? "Se descuenta en el corte del" : "Primer corte"}
             valor={<strong>{fechaCorta(corteDeCompra(fecha, tarjeta.dia_corte))}</strong>}
@@ -311,7 +358,8 @@ export function CompraForm({
               etiqueta={`${n} cuotas de capital`}
               valor={
                 <strong>
-                  {formatearCOP(q[0].valor)} <span className="font-normal">hasta {fechaCorta(q[n - 1].corte)}</span>
+                  {formatearMoneda(q[0].valor, libro)}{" "}
+                  <span className="font-normal">hasta {fechaCorta(q[n - 1].corte)}</span>
                 </strong>
               }
             />
@@ -340,7 +388,8 @@ export function CompraForm({
     <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
       {compra ? <input type="hidden" name="id" value={compra.id} /> : null}
       <input type="hidden" name="tipo" value={tipo} />
-      <input type="hidden" name="moneda" value={moneda} />
+      <input type="hidden" name="moneda" value={enUsd ? "USD" : "COP"} />
+      <input type="hidden" name="libro" value={libro} />
       {tipo === "ajuste" ? <input type="hidden" name="signo" value={signo} /> : null}
       {!conCuotas ? <input type="hidden" name="num_cuotas" value="1" /> : null}
 
@@ -367,7 +416,16 @@ export function CompraForm({
         <input type="hidden" name="tarjeta_id" value={idTarjeta} />
       )}
 
-      {moneda === "COP" ? (
+      {separaDolares && !compra ? (
+        <Segmentos
+          etiqueta="Moneda de la deuda"
+          opciones={MONEDAS}
+          valor={enUsd ? "USD" : "COP"}
+          onCambio={(m) => setMoneda(m)}
+        />
+      ) : null}
+
+      {!enUsd ? (
         <Campo id="compra-monto" etiqueta={tipo === "ajuste" ? "Valor del ajuste" : "Monto"} error={errores.monto}>
           <MontoInput
             {...ariaCampo("compra-monto", errores.monto)}
@@ -383,19 +441,28 @@ export function CompraForm({
         <>
           <input type="hidden" name="monto" value={montoEfectivo ? String(montoEfectivo).replace(".", ",") : ""} />
           <div className="grid grid-cols-2 gap-3">
-            <Campo id="compra-usd" etiqueta="Valor en USD" error={errores.monto_origen ?? errores.monto}>
+            <Campo id="compra-usd" etiqueta="Valor en dólares" error={errores.monto_origen ?? errores.monto}>
               <MontoInput
+                moneda="USD"
                 {...ariaCampo("compra-usd", errores.monto_origen)}
                 name="monto_origen"
                 defaultValue={montoUsd}
                 onValor={setMontoUsd}
               />
             </Campo>
-            <Campo id="compra-trm" etiqueta="TRM" error={errores.trm}>
-              <MontoInput {...ariaCampo("compra-trm", errores.trm)} name="trm" defaultValue={trm} onValor={setTrm} />
-            </Campo>
+            <CampoTRM
+              id="compra-trm"
+              fecha={fecha}
+              inicial={compra?.trm ?? null}
+              onValor={setTrm}
+              error={errores.trm}
+            />
           </div>
-          {montoEfectivo ? <p className="text-sm font-semibold">≈ {formatearCOP(montoEfectivo)} en pesos</p> : null}
+          {montoEfectivo ? (
+            <p className="text-sm font-semibold">
+              {tipo === "ajuste" ? "≈" : "Gasto:"} {formatearCOP(montoEfectivo)}
+            </p>
+          ) : null}
         </>
       )}
 
@@ -517,9 +584,11 @@ export function CompraForm({
                 Reembolsable por Devtopia
               </Casilla>
             ) : null}
-            <Casilla checked={moneda === "USD"} onChange={(e) => setMoneda(e.target.checked ? "USD" : "COP")}>
-              Compra en dólares
-            </Casilla>
+            {!separaDolares ? (
+              <Casilla checked={enUsd} onChange={(e) => setMoneda(e.target.checked ? "USD" : "COP")}>
+                Compra en dólares (cobrada en pesos)
+              </Casilla>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -537,19 +606,38 @@ export function CompraForm({
 
 // ── Extracto ─────────────────────────────────────────────────────────────
 
-export function ExtractoForm({
-  tarjeta,
-  libro,
-  extracto,
-  hoy,
-  onGuardado,
-}: {
+type ExtractoFormProps = {
   tarjeta: TarjetaOpcion;
   libro: Libro;
   extracto?: ExtractoEditable;
   hoy: string;
   onGuardado?: () => void;
-}) {
+};
+
+/** Con dólares activos se elige la moneda del extracto: cada una es un formulario aparte. */
+export function ExtractoForm({ moneda: inicial = "COP", ...props }: ExtractoFormProps & { moneda?: Moneda }) {
+  const [moneda, setMoneda] = useState<Moneda>(props.extracto?.moneda ?? inicial);
+  return (
+    <div className="flex flex-col gap-4">
+      {props.tarjeta.maneja_usd && !props.extracto ? (
+        <Segmentos etiqueta="Moneda del extracto" opciones={MONEDAS} valor={moneda} onCambio={setMoneda} />
+      ) : null}
+      <ExtractoEnMoneda key={moneda} moneda={moneda} {...props} />
+    </div>
+  );
+}
+
+function ExtractoEnMoneda({
+  tarjeta,
+  libro,
+  extracto,
+  hoy,
+  onGuardado,
+  moneda,
+}: ExtractoFormProps & { moneda: Moneda }) {
+  const enUsd = moneda === "USD";
+  const ver = (v: number) => formatearMoneda(v, moneda);
+  const [trm, setTrm] = useState<number | null>(extracto?.trm ?? null);
   const { onSubmit, pendiente, errores } = useAccion(guardarExtracto, () => onGuardado?.());
   const corteSugerido = ultimoCorte(hoy, tarjeta.dia_corte);
   const [corte, setCorte] = useState(extracto?.fecha_corte ?? corteSugerido);
@@ -577,10 +665,11 @@ export function ExtractoForm({
 
   let vista: ReactNode = null;
   if (total !== null && minimo !== null && /^\d{4}-\d{2}-\d{2}$/.test(corte)) {
+    const datos = libroDe(moneda, libro);
     const s = simularExtracto(
-      libro.compras,
-      libro.extractos,
-      libro.pagos,
+      datos.compras,
+      datos.extractos,
+      datos.pagos,
       {
         fecha_corte: corte,
         fecha_limite_pago: limite,
@@ -588,38 +677,40 @@ export function ExtractoForm({
         pago_minimo_banco: minimo,
         pago_alterno_banco: alterno,
         ...desglose,
+        trm,
       },
-      { diaCorte: tarjeta.dia_corte, excluirId: extracto?.id },
+      { diaCorte: tarjeta.dia_corte, moneda, excluirId: extracto?.id },
     );
     const alerta = s.alerta;
     vista = (
       <VistaPrevia tono={alerta ? "alerta" : "normal"}>
-        <Linea etiqueta="Deuda registrada en la app al corte" valor={formatearCOP(s.saldo_sistema_al_corte)} />
-        <Linea etiqueta="Pago total del banco" valor={formatearCOP(total)} />
+        <Linea etiqueta="Deuda registrada en la app al corte" valor={ver(s.saldo_sistema_al_corte)} />
+        <Linea etiqueta="Pago total del banco" valor={ver(total)} />
         <Linea
           etiqueta={<strong>= Otros cargos del periodo</strong>}
           valor={
-            <strong className={s.otros_generados < 0 ? "text-destructive" : undefined}>
-              {formatearCOP(s.otros_generados)}
-            </strong>
+            <strong className={s.otros_generados < 0 ? "text-destructive" : undefined}>{ver(s.otros_generados)}</strong>
           }
         />
-        <Linea etiqueta="Capital facturado (cuotas de este corte)" valor={formatearCOP(s.capital_facturado)} />
+        {enUsd && s.otros_generados_cop ? (
+          <Linea etiqueta="Suman a tus gastos del mes" valor={formatearCOP(s.otros_generados_cop)} />
+        ) : null}
+        <Linea etiqueta="Capital facturado (cuotas de este corte)" valor={ver(s.capital_facturado)} />
         <Linea
           etiqueta="Mínimo estimado por la app"
           valor={
             <>
-              {formatearCOP(s.minimo_estimado)}{" "}
-              {Math.abs(s.minimo_estimado - minimo) <= 1000 ? (
+              {ver(s.minimo_estimado)}{" "}
+              {Math.abs(s.minimo_estimado - minimo) <= toleranciaDe(moneda) ? (
                 <CheckIcon className="inline size-3.5 text-success" aria-label="coincide" />
               ) : (
-                <span className="text-xs">(banco {formatearCOP(minimo)})</span>
+                <span className="text-xs">(banco {ver(minimo)})</span>
               )}
             </>
           }
         />
         {s.diferencia_no_explicada !== null ? (
-          <Linea etiqueta="Diferencia sin explicar por el desglose" valor={formatearCOP(s.diferencia_no_explicada)} />
+          <Linea etiqueta="Diferencia sin explicar por el desglose" valor={ver(s.diferencia_no_explicada)} />
         ) : null}
         {alerta === "conciliacion_negativa" ? (
           <p className="flex gap-2 font-semibold">
@@ -641,6 +732,7 @@ export function ExtractoForm({
     <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
       {extracto ? <input type="hidden" name="id" value={extracto.id} /> : null}
       <input type="hidden" name="tarjeta_id" value={tarjeta.id} />
+      <input type="hidden" name="moneda" value={moneda} />
       <div className="grid grid-cols-2 gap-3">
         <Campo id="ext-corte" etiqueta="Fecha de corte" error={errores.fecha_corte}>
           <Input
@@ -668,6 +760,7 @@ export function ExtractoForm({
           <MontoInput
             {...ariaCampo("ext-total", errores.pago_total_banco)}
             name="pago_total_banco"
+            moneda={moneda}
             defaultValue={total}
             onValor={setTotal}
             autoFocus={!extracto}
@@ -678,12 +771,25 @@ export function ExtractoForm({
           <MontoInput
             {...ariaCampo("ext-minimo", errores.pago_minimo_banco)}
             name="pago_minimo_banco"
+            moneda={moneda}
             defaultValue={minimo}
             onValor={setMinimo}
             required
           />
         </Campo>
       </div>
+
+      {enUsd ? (
+        <CampoTRM
+          id="ext-trm"
+          etiqueta="TRM del día de corte"
+          fecha={corte}
+          inicial={extracto?.trm ?? null}
+          onValor={setTrm}
+          error={errores.trm}
+          ayuda="Solo sirve para mostrar el pago en pesos; al pagar escribes la que te cobren."
+        />
+      ) : null}
 
       {verAlterno ? (
         <Campo
@@ -695,6 +801,7 @@ export function ExtractoForm({
           <MontoInput
             {...ariaCampo("ext-alterno", errores.pago_alterno_banco)}
             name="pago_alterno_banco"
+            moneda={moneda}
             defaultValue={alterno}
             onValor={setAlterno}
           />
@@ -721,6 +828,7 @@ export function ExtractoForm({
                 <MontoInput
                   {...ariaCampo(`ext-${campo}`, errores[campo])}
                   name={campo}
+                  moneda={moneda}
                   defaultValue={desglose[campo]}
                   onValor={(v) => setDesglose((d) => ({ ...d, [campo]: v }))}
                 />
@@ -745,24 +853,49 @@ export function ExtractoForm({
 
 type OpcionPago = "total" | "minimo" | "alterno" | "otro";
 
-export function PagoForm({
-  tarjeta,
-  libro,
-  pago,
-  cuentas,
-  hoy,
-  onGuardado,
-}: {
+type PagoFormProps = {
   tarjeta: TarjetaOpcion;
   libro: Libro;
   pago?: PagoEditable;
   cuentas: CuentaPago[];
   hoy: string;
   onGuardado?: () => void;
-}) {
+};
+
+/** Con dólares activos se elige qué deuda se paga: cada una es un formulario aparte. */
+export function PagoForm({ moneda: inicial = "COP", ...props }: PagoFormProps & { moneda?: Moneda }) {
+  const [moneda, setMoneda] = useState<Moneda>(props.pago?.moneda ?? inicial);
+  return (
+    <div className="flex flex-col gap-4">
+      {props.tarjeta.maneja_usd && !props.pago ? (
+        <Segmentos
+          etiqueta="¿Qué deuda pagas?"
+          opciones={MONEDAS.map((m) => ({ ...m, etiqueta: `Deuda en ${m.etiqueta.toLowerCase()}` }))}
+          valor={moneda}
+          onCambio={setMoneda}
+        />
+      ) : null}
+      <PagoEnMoneda key={moneda} moneda={moneda} {...props} />
+    </div>
+  );
+}
+
+function PagoEnMoneda({
+  tarjeta,
+  libro: datos,
+  pago,
+  cuentas,
+  hoy,
+  onGuardado,
+  moneda,
+}: PagoFormProps & { moneda: Moneda }) {
+  const enUsd = moneda === "USD";
+  const ver = (v: number) => formatearMoneda(v, moneda);
+  const libro = libroDe(moneda, datos);
+  const [trm, setTrm] = useState<number | null>(pago?.trm ?? null);
   const { onSubmit, pendiente, errores } = useAccion(guardarPago, () => onGuardado?.());
   const [fecha, setFecha] = useState(pago?.fecha ?? hoy);
-  const opcionesLibro = { diaCorte: tarjeta.dia_corte };
+  const opcionesLibro = { diaCorte: tarjeta.dia_corte, moneda };
   const fechaValida = /^\d{4}-\d{2}-\d{2}$/.test(fecha);
   // Situación antes de este pago: extracto vigente y lo que falta de total y mínimo.
   const base = fechaValida
@@ -784,13 +917,16 @@ export function PagoForm({
         : "otro",
   );
   const [monto, setMonto] = useState<number | null>(
-    pago?.monto ?? (opcion === "minimo" ? valorMinimo : opcion === "total" ? valorTotal : null),
+    (enUsd ? pago?.monto_origen : pago?.monto) ??
+      (opcion === "minimo" ? valorMinimo : opcion === "total" ? valorTotal : null),
   );
   const [claveMonto, setClaveMonto] = useState(0);
   const [cuentaId, setCuentaId] = useState(
     pago?.cuenta_origen_id ?? tarjeta.cuenta_pago_default_id ?? cuentaPorDefecto(cuentas)?.id ?? "",
   );
   const cuenta = cuentas.find((c) => c.id === cuentaId);
+  /** Lo que sale de la cuenta, siempre en pesos. */
+  const pesos = !enUsd ? monto : monto && trm ? dolaresAPesos(monto, trm) : null;
 
   const elegir = (o: OpcionPago) => {
     setOpcion(o);
@@ -799,18 +935,18 @@ export function PagoForm({
   };
 
   let vista: ReactNode = null;
-  if (monto && monto > 0 && fechaValida) {
+  if (monto && monto > 0 && pesos && fechaValida) {
     const s = simularPago(
       libro.compras,
       libro.extractos,
       libro.pagos,
-      { fecha, monto, excluirId: pago?.id },
+      { fecha, monto, monto_cop: enUsd ? pesos : null, excluirId: pago?.id },
       opcionesLibro,
     );
     const inferior = s.tipo_calculado === "inferior_minimo";
     const esAlterno = s.tipo_calculado === "alterno";
     const saldoCuenta = cuenta
-      ? cuenta.saldo + (pago && pago.cuenta_origen_id === cuenta.id ? pago.monto : 0) - monto
+      ? cuenta.saldo + (pago && pago.cuenta_origen_id === cuenta.id ? pago.monto : 0) - pesos
       : null;
     vista = (
       <VistaPrevia tono={inferior || esAlterno ? "alerta" : "normal"}>
@@ -823,10 +959,17 @@ export function PagoForm({
             </strong>
           }
         />
-        <Linea etiqueta="A otros cargos (intereses, manejo…)" valor={formatearCOP(s.imputado_otros)} />
-        <Linea etiqueta="A capital" valor={formatearCOP(s.imputado_capital)} />
-        {s.saldo_a_favor > 0 ? <Linea etiqueta="Queda a tu favor" valor={formatearCOP(s.saldo_a_favor)} /> : null}
-        <Linea etiqueta="Deuda de capital después" valor={<strong>{formatearCOP(s.capital_restante)}</strong>} />
+        <Linea etiqueta="A otros cargos (intereses, manejo…)" valor={ver(s.imputado_otros)} />
+        <Linea etiqueta="A capital" valor={ver(s.imputado_capital)} />
+        {s.saldo_a_favor > 0 ? <Linea etiqueta="Queda a tu favor" valor={ver(s.saldo_a_favor)} /> : null}
+        <Linea etiqueta="Deuda de capital después" valor={<strong>{ver(s.capital_restante)}</strong>} />
+        {enUsd ? <Linea etiqueta="Salen de tu cuenta" valor={<strong>{formatearCOP(pesos)}</strong>} /> : null}
+        {s.diferencia_cambio !== 0 ? (
+          <Linea
+            etiqueta={s.diferencia_cambio > 0 ? "Diferencia en cambio (es gasto)" : "Diferencia en cambio (a tu favor)"}
+            valor={formatearCOP(Math.abs(s.diferencia_cambio))}
+          />
+        ) : null}
         {s.pct_otros > 0 ? (
           <span className="text-xs">
             El {(Math.round(s.pct_otros * 1000) / 10).toLocaleString("es-CO")} % de este pago se va en costos
@@ -862,12 +1005,14 @@ export function PagoForm({
       {pago ? <input type="hidden" name="id" value={pago.id} /> : null}
       <input type="hidden" name="tarjeta_id" value={tarjeta.id} />
       <input type="hidden" name="tipo_elegido" value={opcion} />
+      <input type="hidden" name="moneda" value={moneda} />
+      {enUsd ? <input type="hidden" name="monto" value={pesos ? String(pesos).replace(".", ",") : ""} /> : null}
 
       {ext ? (
         <p className="rounded-xl bg-muted/70 px-4 py-3 text-sm">
           Extracto del <strong>{fechaCorta(libro.extractos.find((e) => e.id === ext.id)?.fecha_corte ?? fecha)}</strong>
-          : total {formatearCOP(ext.total)} · mínimo {formatearCOP(ext.minimo)}
-          {ext.pagado_antes > 0 ? ` · ya pagaste ${formatearCOP(ext.pagado_antes)}` : ""}
+          : total {ver(ext.total)} · mínimo {ver(ext.minimo)}
+          {ext.pagado_antes > 0 ? ` · ya pagaste ${ver(ext.pagado_antes)}` : ""}
         </p>
       ) : (
         <p className="rounded-xl bg-muted/70 px-4 py-3 text-sm text-muted-foreground">
@@ -878,14 +1023,14 @@ export function PagoForm({
       <Segmentos
         etiqueta="¿Cuánto pagas?"
         opciones={[
-          { valor: "total", etiqueta: "Total", detalle: formatearCOP(valorTotal) },
-          { valor: "minimo", etiqueta: "Mínimo", detalle: ext ? formatearCOP(valorMinimo) : "—" },
+          { valor: "total", etiqueta: "Total", detalle: ver(valorTotal) },
+          { valor: "minimo", etiqueta: "Mínimo", detalle: ext ? ver(valorMinimo) : "—" },
           ...(valorAlterno || opcion === "alterno"
             ? [
                 {
                   valor: "alterno" as const,
                   etiqueta: "Mínimo alterno",
-                  detalle: valorAlterno === null ? "—" : formatearCOP(valorAlterno),
+                  detalle: valorAlterno === null ? "—" : ver(valorAlterno),
                 },
               ]
             : []),
@@ -895,11 +1040,16 @@ export function PagoForm({
         onCambio={elegir}
       />
 
-      <Campo id="pago-monto" etiqueta="Monto" error={errores.monto}>
+      <Campo
+        id="pago-monto"
+        etiqueta={enUsd ? "Dólares que pagas" : "Monto"}
+        error={enUsd ? errores.monto_origen : errores.monto}
+      >
         <MontoInput
           key={claveMonto}
-          {...ariaCampo("pago-monto", errores.monto)}
-          name="monto"
+          {...ariaCampo("pago-monto", enUsd ? errores.monto_origen : errores.monto)}
+          name={enUsd ? "monto_origen" : "monto"}
+          moneda={moneda}
           grande
           defaultValue={monto}
           onValor={(v) => {
@@ -938,6 +1088,18 @@ export function PagoForm({
           </Select>
         </Campo>
       </div>
+
+      {enUsd ? (
+        <CampoTRM
+          id="pago-trm"
+          etiqueta="TRM que te cobró el banco"
+          fecha={fecha}
+          inicial={pago?.trm ?? null}
+          onValor={setTrm}
+          error={errores.trm}
+          ayuda="Cámbiala si el banco usó otra."
+        />
+      ) : null}
 
       <Campo id="pago-nota" etiqueta="Nota (opcional)" error={errores.nota}>
         <Input {...ariaCampo("pago-nota", errores.nota)} name="nota" defaultValue={pago?.nota ?? ""} maxLength={200} />

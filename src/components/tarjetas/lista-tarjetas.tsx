@@ -7,10 +7,10 @@ import { useState } from "react";
 import { HojaFormulario } from "@/components/formularios/hoja-formulario";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { formatearCOP } from "@/lib/domain/dinero";
+import { formatearCOP, formatearMoneda, formatearUSD, type Moneda } from "@/lib/domain/dinero";
 import { etiquetaRelativa } from "@/lib/domain/obligaciones";
 import { extractoCubierto, extractoPendiente } from "@/lib/domain/tarjetas";
-import type { TarjetaResumen } from "@/lib/tarjetas";
+import type { ExtractoResumen, TarjetaResumen } from "@/lib/tarjetas";
 import { cn } from "@/lib/utils";
 import { type CuentaPago, TarjetaForm } from "./formularios";
 import { BarraUtilizacion, Dato, EstadoExtractoBadge, fechaCorta } from "./piezas";
@@ -118,16 +118,6 @@ export function ListaTarjetas({
 }
 
 function FichaTarjeta({ t, hoy }: { t: TarjetaResumen; hoy: string }) {
-  const u = t.ultimo_extracto;
-  const faltaExtracto = extractoPendiente(
-    hoy,
-    t.dia_corte,
-    u ? [{ fecha_corte: u.fecha_corte }] : [],
-    t.primera_actividad,
-  );
-  const porPagar = u ? Math.max(u.pago_minimo - u.pagado, 0) : 0;
-  const vencido = Boolean(u && u.fecha_limite_pago < hoy && !extractoCubierto({ ...u, minimo: u.pago_minimo }));
-
   return (
     <Link
       href={`/tarjetas/${t.id}`}
@@ -147,29 +137,59 @@ function FichaTarjeta({ t, hoy }: { t: TarjetaResumen; hoy: string }) {
         </div>
         <div className="flex flex-col items-end">
           <span className="text-lg font-bold">{formatearCOP(t.deuda_total)}</span>
-          <span className="text-xs text-muted-foreground">deuda</span>
+          <span className="text-xs text-muted-foreground">
+            {t.usd ? `incluye ${formatearUSD(t.usd.deuda)}` : "deuda"}
+          </span>
         </div>
       </div>
       <BarraUtilizacion utilizacion={t.utilizacion} cupo={t.cupo} />
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
-        {faltaExtracto ? (
-          <span className="flex items-center gap-1.5 font-semibold text-warning">
-            <AlertTriangleIcon className="size-4" aria-hidden="true" /> Registra el extracto del{" "}
-            {fechaCorta(faltaExtracto)}
-          </span>
-        ) : u ? (
-          <>
-            <span className={cn("text-muted-foreground", vencido && "font-semibold text-destructive")}>
-              {u.estado === "pagado_total" || u.estado === "minimo_cubierto" || u.estado === "alterno_cubierto"
-                ? `Extracto del ${fechaCorta(u.fecha_corte)}`
-                : `Mínimo ${formatearCOP(porPagar)} · vence ${etiquetaRelativa(u.fecha_limite_pago, hoy)}`}
-            </span>
-            <EstadoExtractoBadge estado={u.estado} vencido={vencido} />
-          </>
-        ) : (
-          <span className="text-muted-foreground">Sin extractos todavía</span>
-        )}
+      <div className="flex flex-col gap-2 border-t pt-3 text-sm">
+        <EstadoLibro t={t} moneda="COP" u={t.ultimo_extracto} desde={t.primera_actividad} hoy={hoy} />
+        {t.usd ? (
+          <EstadoLibro t={t} moneda="USD" u={t.usd.ultimo_extracto} desde={t.usd.primera_actividad} hoy={hoy} />
+        ) : null}
       </div>
     </Link>
+  );
+}
+
+/** Situación del último extracto de una deuda (pesos o dólares). */
+function EstadoLibro({
+  t,
+  moneda,
+  u,
+  desde,
+  hoy,
+}: {
+  t: TarjetaResumen;
+  moneda: Moneda;
+  u: ExtractoResumen | null;
+  desde: string | null;
+  hoy: string;
+}) {
+  const falta = extractoPendiente(hoy, t.dia_corte, u ? [{ fecha_corte: u.fecha_corte }] : [], desde);
+  const porPagar = u ? Math.max(u.pago_minimo - u.pagado, 0) : 0;
+  const vencido = Boolean(u && u.fecha_limite_pago < hoy && !extractoCubierto({ ...u, minimo: u.pago_minimo }));
+  const sufijo = t.usd ? (moneda === "USD" ? " en dólares" : " en pesos") : "";
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      {falta ? (
+        <span className="flex items-center gap-1.5 font-semibold text-warning">
+          <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" /> Registra el extracto{sufijo} del{" "}
+          {fechaCorta(falta)}
+        </span>
+      ) : u ? (
+        <>
+          <span className={cn("text-muted-foreground", vencido && "font-semibold text-destructive")}>
+            {u.estado === "pagado_total" || u.estado === "minimo_cubierto" || u.estado === "alterno_cubierto"
+              ? `Extracto${sufijo} del ${fechaCorta(u.fecha_corte)}`
+              : `Mínimo ${formatearMoneda(porPagar, moneda)} · vence ${etiquetaRelativa(u.fecha_limite_pago, hoy)}`}
+          </span>
+          <EstadoExtractoBadge estado={u.estado} vencido={vencido} />
+        </>
+      ) : (
+        <span className="text-muted-foreground">Sin extractos{sufijo} todavía</span>
+      )}
+    </div>
   );
 }

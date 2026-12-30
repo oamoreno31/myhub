@@ -109,14 +109,20 @@ id · user_id · obligacion_id · periodo_id · nombre (copia) · monto_esperado
 ### 3.9 `compras_tc`
 id · user_id · tarjeta_id · periodo_id (por fecha) · fecha · tipo `tipo_compra_tc` · descripcion · comercio · categoria_id · monto (COP; negativo en devolución) · num_cuotas (1–48) · moneda · monto_origen · trm · adjunto_path
 > **Implementado (F2):** `monto` es siempre positivo y el tipo da el signo (devolución resta); solo `ajuste` lleva signo propio y exige descripción. Se agregan `cuenta_destino_id` (a dónde llegó un avance) y `reembolsable`. Categoría obligatoria en compra/devolución, nula en avance/ajuste.
+> **F9.5:** `libro` (`COP`/`USD`) dice a qué deuda pertenece. `monto` siempre está en pesos; en el libro de dólares la deuda es `monto_origen` y la base calcula `monto = monto_origen × trm`.
 
 ### 3.10 `extractos_tc`
 id · user_id · tarjeta_id · fecha_corte · fecha_limite_pago · pago_total_banco · pago_minimo_banco · intereses · cuota_manejo · seguros · otros_declarados · **saldo_sistema_al_corte** (calc) · **otros_generados** (calc) · **capital_facturado** (calc) · **diferencia_no_explicada** (calc) · estado (calc) · alerta (calc, text)
-**Único:** `(tarjeta_id, fecha_corte)`
+**Único:** `(tarjeta_id, fecha_corte, moneda)`
+> **F9.5:** `moneda` (de todos los valores del extracto), `trm` (del corte, solo en dólares) y `otros_generados_cop` (lo que suman al gasto).
 
 ### 3.11 `pagos_tc`
 id · user_id · tarjeta_id · extracto_id (calc/elegido) · movimiento_id (FK a la salida de caja) · fecha · monto · tipo_elegido `tipo_pago_tc` · **tipo_calculado** · **imputado_otros** · **imputado_capital** · **saldo_a_favor**
 > **Implementado (F2):** `cuenta_origen_id` y `nota`. `extracto_id` es solo calculado (extracto vigente a la fecha). El trigger crea/actualiza/borra el movimiento `pago_tc` (no se puede crear ni editar uno a mano). `extractos_tc` agrega `minimo_estimado`, `pagado` y `periodo_id` (mes del corte); `obligaciones_periodo` agrega `extracto_id` (la obligación "Pago <tarjeta>" nace del extracto, en el mes de su fecha límite, con monto = pago mínimo).
+> **F9.5:** `moneda`, `monto_origen`, `trm` y `diferencia_cambio`. `monto` son los pesos que salen; lo imputado va en la moneda de la deuda.
+
+### 3.11b `trm` (F9.5)
+vigente_desde (PK) · vigente_hasta · valor · actualizado_en. Tasa oficial, igual para todos: cualquier sesión la lee y solo la tarea diaria (`service_role`) la escribe.
 
 ### 3.12 `deudas` (préstamos recibidos y créditos)
 id · user_id · acreedor · tipo `tipo_deuda` · monto_original · fecha_desembolso · tasa_ea · plazo_meses · cuota_pactada · dia_pago · incluye_seguro · activa · notas
@@ -163,7 +169,7 @@ id · user_id · entidad · entidad_id · accion · antes jsonb · despues jsonb
 | `v_obligaciones_mes` | instancia + Σ pagos + estado calculado + días para vencer | Mes actual, Inicio |
 | `v_resumen_periodo` | ingresos operativos, recuperaciones, gasto consumo, gasto caja, balance, % obligaciones pagadas | Inicio, Histórico |
 | `v_gasto_categoria_mes` | Σ por categoría/subcategoría (consumo = movimientos gasto + compras TC + otros cargos) | Análisis, Presupuesto |
-| `v_estado_tarjetas` | capital, otros cargos, cupo disponible, utilización, próximo extracto/pago | Tarjetas, Inicio |
+| `v_estado_tarjetas` | capital, otros cargos, cupo disponible, utilización, próximo extracto/pago. F9.5: `capital` y `otros_pendientes` son de la deuda en pesos, `*_usd` de la de dólares y `deuda_total` suma ambas con la última TRM (`trm`, `trm_fecha`) | Tarjetas, Inicio |
 | `v_cuotas_tc` (F2; antes `v_cuotas_futuras_tc`) | calendario de capital por corte (la UI filtra las futuras) | Tarjeta → cuotas |
 | `v_compras_tc` (F2) | compras con tarjeta, categoría, periodo y primer corte | Tarjeta, Movimientos |
 | `v_estado_deudas` | saldo capital, intereses pagados, cuotas restantes | Deudas |

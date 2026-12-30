@@ -52,6 +52,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       pendiente: o.pendiente,
       fecha_vencimiento: o.fecha_vencimiento,
       tarjeta_id: o.tarjeta_id,
+      en_dolares: o.pago_total_usd !== null,
       deuda_id: o.deuda_id,
     }));
 
@@ -74,6 +75,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           cupo: t.cupo,
           cupo_disponible: t.cupo_disponible,
           cuenta_pago_default_id: t.cuenta_pago_default_id,
+          maneja_usd: t.maneja_usd,
         }))}
       hoy={hoy}
     />
