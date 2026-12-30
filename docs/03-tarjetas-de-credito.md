@@ -22,7 +22,7 @@ Así, con solo 3 datos del extracto (fecha de corte, pago total, pago mínimo) l
 | **Compra TC** | fecha, descripción, comercio, categoría, tipo (`compra`, `avance`, `devolucion`, `ajuste`), monto COP, n.º de cuotas, moneda, monto en origen, TRM | Aumenta capital (devolución lo reduce). Es gasto de consumo en su categoría (excepto `ajuste`). |
 | **Cuota de capital** (derivada) | compra, n.º de cuota, corte al que pertenece, valor | Calendario: `monto / n` por corte; la última absorbe el redondeo. |
 | **Extracto** | fecha de corte, fecha límite de pago, pago total banco, pago mínimo banco, desglose opcional (intereses, cuota de manejo, seguros, otros), estado | Una fila por tarjeta y corte. |
-| **Pago TC** | fecha, monto, cuenta origen, tipo de pago (`total`, `minimo`, `otro`, `inferior_minimo`), extracto al que aplica, imputado a otros cargos, imputado a capital, saldo a favor | Genera un movimiento de salida de caja. |
+| **Pago TC** | fecha, monto, cuenta origen, tipo de pago (`total`, `minimo`, `otro`, `alterno`, `inferior_minimo`), extracto al que aplica, imputado a otros cargos, imputado a capital, saldo a favor | Genera un movimiento de salida de caja. |
 
 ## 3. Cálculos
 
@@ -65,6 +65,7 @@ Clasificación automática de respaldo (acumulando pagos al mismo extracto, tole
 si acumulado ≥ total − tol                 → total
 si |acumulado − mínimo| ≤ tol              → minimo
 si mínimo < acumulado < total              → otro
+si alterno registrado y acumulado ≥ alterno − tol → alterno   (menos que el mínimo, sin mora)
 si acumulado < mínimo                      → inferior_minimo
 sin extracto registrado                    → otro (se reclasifica al registrar el extracto)
 ```
@@ -158,6 +159,7 @@ minimo_estimado        = 700.000 + 48.500 = 748.500  ✔ coincide con el banco
 | Compra en USD | Se registra USD × TRM estimada; la diferencia real cae en otros cargos del extracto (se etiqueta "posible diferencia cambiaria" si hay compras en USD en el periodo). |
 | Cambio de número de cuotas después | Edición de la compra → recalculo del calendario. |
 | Extracto no registrado a tiempo | La pantalla Mes lo muestra en "Otros pagos de tarjeta" con el "mínimo estimado" (cuotas de ese corte, sin intereses ni otros cargos) y la alerta "registra tu extracto". Es informativo: no suma a los totales, porque la obligación nace del extracto (`pagosTarjetaDelMes`). |
+| Pago mínimo alterno | Dato opcional del extracto (menor al mínimo). Pagarlo deja el extracto en `alterno_cubierto` y la obligación pagada: su monto esperado pasa a ser lo pagado. La imputación no cambia y las cuotas futuras no se recalculan: el banco difiere el saldo y el siguiente extracto trae el valor real. |
 | Diferencia negativa | Alerta de conciliación con acciones sugeridas. |
 | Tarjeta cancelada | Se inactiva; conserva histórico. |
 | Reversión de cuota de manejo | Queda reflejada como `otros_generados` menor (o negativo) en el siguiente corte. |

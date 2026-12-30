@@ -14,8 +14,8 @@ import { fechaEnMes } from "./obligaciones";
 import { desplazarPeriodo } from "./periodos";
 
 export type TipoCompra = "compra" | "avance" | "devolucion" | "ajuste";
-export type TipoPago = "total" | "minimo" | "otro" | "inferior_minimo";
-export type EstadoExtracto = "pendiente" | "parcial" | "minimo_cubierto" | "pagado_total";
+export type TipoPago = "total" | "minimo" | "otro" | "alterno" | "inferior_minimo";
+export type EstadoExtracto = "pendiente" | "parcial" | "alterno_cubierto" | "minimo_cubierto" | "pagado_total";
 export type AlertaExtracto = "conciliacion_negativa" | "diferencia_no_explicada" | null;
 
 type Monto = number | string;
@@ -36,6 +36,8 @@ export type ExtractoTC = {
   fecha_limite_pago: string;
   pago_total_banco: Monto;
   pago_minimo_banco: Monto;
+  /** Pago mínimo alterno: menos que el mínimo, sin mora; el banco difiere el saldo. Opcional. */
+  pago_alterno_banco?: Monto | null;
   intereses?: Monto | null;
   cuota_manejo?: Monto | null;
   seguros?: Monto | null;
@@ -125,11 +127,20 @@ export function cuotasDeCompra(compra: CompraTC, diaCorte: number): Cuota[] {
 // Clasificación de pagos
 // ---------------------------------------------------------------------------
 
+const centavosONull = (v: Monto | null | undefined) => (v === null || v === undefined ? null : aCentavos(v));
+
 /** Clasifica lo pagado acumulado frente a un extracto (valores en centavos). */
-function clasificarCentavos(acumulado: number, total: number, minimo: number, tol: number): TipoPago {
+function clasificarCentavos(
+  acumulado: number,
+  total: number,
+  minimo: number,
+  alterno: number | null,
+  tol: number,
+): TipoPago {
   if (acumulado >= total - tol) return "total";
   if (Math.abs(acumulado - minimo) <= tol) return "minimo";
   if (acumulado > minimo) return "otro";
+  if (alterno !== null && acumulado >= alterno - tol) return "alterno";
   return "inferior_minimo";
 }
 
@@ -139,13 +150,21 @@ export function clasificarPago(
   total: Monto,
   minimo: Monto,
   tolerancia = TOLERANCIA_DEFECTO,
+  alterno: Monto | null = null,
 ): TipoPago {
-  return clasificarCentavos(aCentavos(acumulado), aCentavos(total), aCentavos(minimo), aCentavos(tolerancia));
+  return clasificarCentavos(
+    aCentavos(acumulado),
+    aCentavos(total),
+    aCentavos(minimo),
+    centavosONull(alterno),
+    aCentavos(tolerancia),
+  );
 }
 
-function estadoDe(pagado: number, total: number, minimo: number, tol: number): EstadoExtracto {
+function estadoDe(pagado: number, total: number, minimo: number, alterno: number | null, tol: number): EstadoExtracto {
   if (pagado >= total - tol) return "pagado_total";
   if (pagado > 0 && pagado >= minimo - tol) return "minimo_cubierto";
+  if (pagado > 0 && alterno !== null && pagado >= alterno - tol) return "alterno_cubierto";
   if (pagado > 0) return "parcial";
   return "pendiente";
 }
@@ -243,6 +262,7 @@ export function libroMayor(
           acumulado,
           aCentavos(extractoVigente.pago_total_banco),
           aCentavos(extractoVigente.pago_minimo_banco),
+          centavosONull(extractoVigente.pago_alterno_banco),
           tol,
         );
       }
@@ -265,7 +285,13 @@ export function libroMayor(
   for (const e of extractos) {
     const pagado = pagadoPorExtracto.get(e.id) ?? 0;
     rExtractos[e.id].pagado = pagado / 100;
-    rExtractos[e.id].estado = estadoDe(pagado, aCentavos(e.pago_total_banco), aCentavos(e.pago_minimo_banco), tol);
+    rExtractos[e.id].estado = estadoDe(
+      pagado,
+      aCentavos(e.pago_total_banco),
+      aCentavos(e.pago_minimo_banco),
+      centavosONull(e.pago_alterno_banco),
+      tol,
+    );
   }
 
   return { extractos: rExtractos, pagos: rPagos, capital: capital / 100, otros: otros / 100 };
@@ -286,6 +312,8 @@ export type VistaPreviaPagoTC = PagoCalculado & {
     pagado_antes: number;
     pendiente_total: number;
     pendiente_minimo: number;
+    /** Lo que falta para el pago mínimo alterno; null si el extracto no lo trae. */
+    pendiente_alterno: number | null;
   } | null;
 };
 
@@ -321,6 +349,10 @@ export function simularPago(
           pagado_antes: pagadoAntes,
           pendiente_total: Math.max(Number(ext.pago_total_banco) - pagadoAntes, 0),
           pendiente_minimo: Math.max(Number(ext.pago_minimo_banco) - pagadoAntes, 0),
+          pendiente_alterno:
+            ext.pago_alterno_banco === null || ext.pago_alterno_banco === undefined
+              ? null
+              : Math.max(Number(ext.pago_alterno_banco) - pagadoAntes, 0),
         }
       : null,
   };
@@ -417,7 +449,22 @@ export type PagoTarjetaDelMes = {
   minimo: number;
   total: number | null;
   pagado: number;
+  /** Estado del extracto; null si aún no se registra. */
+  estado: EstadoExtracto | null;
 };
+
+/** ¿El banco ya recibió lo que exigía ese extracto (mínimo o mínimo alterno)? */
+export function extractoCubierto(e: {
+  pagado: Monto;
+  minimo: Monto;
+  estado: EstadoExtracto | null;
+  tolerancia?: number;
+}): boolean {
+  return (
+    e.estado === "alterno_cubierto" ||
+    aCentavos(e.pagado) >= aCentavos(e.minimo) - aCentavos(e.tolerancia ?? TOLERANCIA_DEFECTO)
+  );
+}
 
 /**
  * Pagos de tarjeta que tocan un mes pero no están en sus obligaciones (doc 03 §7 y §8):
@@ -442,6 +489,7 @@ export function pagosTarjetaDelMes(
   extractos: (Pick<ExtractoTC, "fecha_corte" | "fecha_limite_pago" | "pago_total_banco" | "pago_minimo_banco"> & {
     tarjeta_id: string;
     pagado: Monto;
+    estado: EstadoExtracto;
   })[],
   cuotas: { tarjeta_id: string; corte: string; valor: Monto }[],
 ): PagoTarjetaDelMes[] {
@@ -461,6 +509,7 @@ export function pagosTarjetaDelMes(
             minimo: Number(extracto.pago_minimo_banco),
             total: Number(extracto.pago_total_banco),
             pagado: Number(extracto.pagado),
+            estado: extracto.estado,
           });
         continue;
       }
@@ -483,6 +532,7 @@ export function pagosTarjetaDelMes(
         minimo: Math.min(Math.max(centavos, 0), aCentavos(t.deuda_total)) / 100,
         total: null,
         pagado: 0,
+        estado: null,
       });
     }
   }
@@ -503,6 +553,7 @@ export const ETIQUETA_TIPO_PAGO: Record<TipoPago, string> = {
   total: "Pago total",
   minimo: "Pago mínimo",
   otro: "Otro valor",
+  alterno: "Mínimo alterno",
   inferior_minimo: "Inferior al mínimo",
 };
 
@@ -516,6 +567,7 @@ export const ETIQUETA_TIPO_COMPRA: Record<TipoCompra, string> = {
 export const ETIQUETA_ESTADO_EXTRACTO: Record<EstadoExtracto, string> = {
   pendiente: "Por pagar",
   parcial: "Pago parcial",
+  alterno_cubierto: "Alterno cubierto",
   minimo_cubierto: "Mínimo cubierto",
   pagado_total: "Pagado total",
 };

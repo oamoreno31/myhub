@@ -334,7 +334,9 @@ function FilaObligacion({
     o.tarjeta_id && estaPagada(o)
       ? o.pago_total_tc !== null && o.pagado >= o.pago_total_tc - 1000
         ? "Pago total"
-        : "Mínimo cubierto"
+        : o.pago_minimo_tc !== null && o.monto_esperado < o.pago_minimo_tc
+          ? "Alterno cubierto"
+          : "Mínimo cubierto"
       : etiquetaBase;
   const pagada = estaPagada(o);
   const puedePagar = !cerrado && !o.resolucion && !pagada;

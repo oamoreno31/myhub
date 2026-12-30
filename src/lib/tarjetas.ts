@@ -72,7 +72,7 @@ export const obtenerPagosTarjetaMes = cache(async (periodo: PeriodoId, hoy: stri
     obtenerTarjetas(),
     supabase
       .from("extractos_tc")
-      .select("tarjeta_id, fecha_corte, fecha_limite_pago, pago_total_banco, pago_minimo_banco, pagado")
+      .select("tarjeta_id, fecha_corte, fecha_limite_pago, pago_total_banco, pago_minimo_banco, pagado, estado")
       .gte("fecha_corte", desde)
       .lt("fecha_corte", hasta),
     supabase.from("v_cuotas_tc").select("tarjeta_id, corte, valor").gte("corte", desde).lt("corte", hasta),
@@ -203,6 +203,7 @@ export const obtenerDetalleTarjeta = cache(async (id: string) => {
     fecha_limite_pago: e.fecha_limite_pago,
     pago_total_banco: Number(e.pago_total_banco),
     pago_minimo_banco: Number(e.pago_minimo_banco),
+    pago_alterno_banco: num(e.pago_alterno_banco),
     intereses: num(e.intereses),
     cuota_manejo: num(e.cuota_manejo),
     seguros: num(e.seguros),

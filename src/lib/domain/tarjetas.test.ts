@@ -17,6 +17,7 @@ import {
   proximoCorte,
   simularExtracto,
   simularPago,
+  extractoCubierto,
   pagosTarjetaDelMes,
   tasaMensual,
   ultimoCorte,
@@ -290,6 +291,7 @@ describe("pagosTarjetaDelMes", () => {
     pago_total_banco: "900000.50",
     pago_minimo_banco: "120000.25",
     pagado: 0,
+    estado: "pendiente" as const,
   };
   const conExtracto = { ...visa, ultimo_corte: "2026-12-15" };
   const cuotas = [
@@ -310,6 +312,7 @@ describe("pagosTarjetaDelMes", () => {
         minimo: 120000.25,
         total: 900000.5,
         pagado: 0,
+        estado: "pendiente",
       },
     ]);
     expect(pagosTarjetaDelMes("2027-01", "2027-01-02", [conExtracto], [extracto], cuotas)).toEqual([]);
@@ -360,5 +363,54 @@ describe("pagosTarjetaDelMes", () => {
       { ...visa, ultimo_corte: "2027-01-15" },
     ];
     expect(pagosTarjetaDelMes("2026-12", "2027-01-20", casos, [], cuotas)).toEqual([]);
+  });
+});
+
+describe("pago mínimo alterno", () => {
+  const compras: CompraTC[] = [{ id: "c", fecha: "2026-10-01", tipo: "compra", monto: 1000000, num_cuotas: 1 }];
+  const ext: ExtractoTC = {
+    id: "e",
+    fecha_corte: "2026-10-15",
+    fecha_limite_pago: "2026-10-30",
+    pago_total_banco: 1000000,
+    pago_minimo_banco: 400000,
+    pago_alterno_banco: 150000,
+  };
+  const pagar = (monto: number, e: ExtractoTC = ext) => {
+    const r = libroMayor(compras, [e], [{ id: "p", fecha: "2026-10-20", monto }], OPC);
+    return { tipo: r.pagos.p.tipo_calculado, estado: r.extractos.e.estado, capital: r.capital };
+  };
+
+  it("entre el alterno y el mínimo no es mora; el capital baja igual que con cualquier pago", () => {
+    expect(pagar(150000)).toEqual({ tipo: "alterno", estado: "alterno_cubierto", capital: 850000 });
+    expect(pagar(300000)).toMatchObject({ tipo: "alterno", estado: "alterno_cubierto" });
+  });
+
+  it("por debajo del alterno sigue siendo inferior al mínimo, y desde el mínimo nada cambia", () => {
+    expect(pagar(100000)).toMatchObject({ tipo: "inferior_minimo", estado: "parcial" });
+    expect(pagar(400000)).toMatchObject({ tipo: "minimo", estado: "minimo_cubierto" });
+    expect(pagar(600000)).toMatchObject({ tipo: "otro", estado: "minimo_cubierto" });
+    expect(pagar(1000000)).toMatchObject({ tipo: "total", estado: "pagado_total" });
+  });
+
+  it("sin alterno en el extracto se clasifica como siempre", () => {
+    expect(pagar(150000, { ...ext, pago_alterno_banco: null })).toMatchObject({
+      tipo: "inferior_minimo",
+      estado: "parcial",
+    });
+  });
+
+  it("la vista previa dice cuánto falta para el alterno", () => {
+    const nuevo = { fecha: "2026-10-21", monto: 0 };
+    const previo = [{ id: "p", fecha: "2026-10-20", monto: 50000 }];
+    expect(simularPago(compras, [ext], previo, nuevo, OPC).extracto?.pendiente_alterno).toBe(100000);
+    const sin = { ...ext, pago_alterno_banco: null };
+    expect(simularPago(compras, [sin], previo, nuevo, OPC).extracto?.pendiente_alterno).toBeNull();
+  });
+
+  it("cuenta como extracto cubierto", () => {
+    expect(extractoCubierto({ pagado: 150000, minimo: 400000, estado: "alterno_cubierto" })).toBe(true);
+    expect(extractoCubierto({ pagado: 150000, minimo: 400000, estado: "parcial" })).toBe(false);
+    expect(extractoCubierto({ pagado: 399500, minimo: 400000, estado: "minimo_cubierto" })).toBe(true);
   });
 });

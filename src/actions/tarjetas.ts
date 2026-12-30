@@ -216,7 +216,12 @@ export async function guardarPago(_prev: EstadoAccion, formData: FormData): Prom
   if (error) return falla(error);
   revalidar();
   const { data: calc } = await supabase.from("pagos_tc").select("tipo_calculado").eq("id", data.id).single();
-  const aviso = calc?.tipo_calculado === "inferior_minimo" ? " Quedó por debajo del mínimo: genera mora." : "";
+  const aviso =
+    calc?.tipo_calculado === "inferior_minimo"
+      ? " Quedó por debajo del mínimo: genera mora."
+      : calc?.tipo_calculado === "alterno"
+        ? " Es pago mínimo alterno: el banco difiere el saldo."
+        : "";
   return exito(`Pago de ${formatearCOP(p.monto)} ${id ? "actualizado" : "registrado"}.${aviso}`, { id: data.id });
 }
 

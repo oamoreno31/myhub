@@ -558,6 +558,10 @@ export function ExtractoForm({
   );
   const [total, setTotal] = useState<number | null>(extracto ? Number(extracto.pago_total_banco) : null);
   const [minimo, setMinimo] = useState<number | null>(extracto ? Number(extracto.pago_minimo_banco) : null);
+  const [alterno, setAlterno] = useState<number | null>(
+    extracto?.pago_alterno_banco != null ? Number(extracto.pago_alterno_banco) : null,
+  );
+  const [verAlterno, setVerAlterno] = useState(alterno !== null);
   const [desglose, setDesglose] = useState<Record<string, number | null>>({
     intereses: extracto?.intereses != null ? Number(extracto.intereses) : null,
     cuota_manejo: extracto?.cuota_manejo != null ? Number(extracto.cuota_manejo) : null,
@@ -582,6 +586,7 @@ export function ExtractoForm({
         fecha_limite_pago: limite,
         pago_total_banco: total,
         pago_minimo_banco: minimo,
+        pago_alterno_banco: alterno,
         ...desglose,
       },
       { diaCorte: tarjeta.dia_corte, excluirId: extracto?.id },
@@ -680,6 +685,26 @@ export function ExtractoForm({
         </Campo>
       </div>
 
+      {verAlterno ? (
+        <Campo
+          id="ext-alterno"
+          etiqueta="Pago mínimo alterno (opcional)"
+          error={errores.pago_alterno_banco}
+          ayuda="Solo si tu extracto lo trae. Es menor al mínimo: el banco no cobra mora, pero difiere el saldo."
+        >
+          <MontoInput
+            {...ariaCampo("ext-alterno", errores.pago_alterno_banco)}
+            name="pago_alterno_banco"
+            defaultValue={alterno}
+            onValor={setAlterno}
+          />
+        </Campo>
+      ) : (
+        <Button type="button" variant="link" className="self-start px-0" onClick={() => setVerAlterno(true)}>
+          + Mi extracto trae pago mínimo alterno
+        </Button>
+      )}
+
       {verDesglose ? (
         <fieldset className="flex flex-col gap-3 rounded-xl border p-3">
           <legend className="px-1 text-xs font-bold text-muted-foreground">Desglose de otros cargos (opcional)</legend>
@@ -718,7 +743,7 @@ export function ExtractoForm({
 
 // ── Pago ─────────────────────────────────────────────────────────────────
 
-type OpcionPago = "total" | "minimo" | "otro";
+type OpcionPago = "total" | "minimo" | "alterno" | "otro";
 
 export function PagoForm({
   tarjeta,
@@ -747,10 +772,13 @@ export function PagoForm({
   const deudaActual = base ? base.capital_restante + Math.max(base.otros_restantes, 0) : 0;
   const valorTotal = ext ? ext.pendiente_total : Math.max(deudaActual, 0);
   const valorMinimo = ext ? ext.pendiente_minimo : 0;
+  const valorAlterno = ext?.pendiente_alterno ?? null;
+  const valorDe = (o: OpcionPago) =>
+    o === "total" ? valorTotal : o === "minimo" ? valorMinimo : o === "alterno" ? valorAlterno : null;
 
   const [opcion, setOpcion] = useState<OpcionPago>(
     pago
-      ? ((pago.tipo_elegido === "total" || pago.tipo_elegido === "minimo" ? pago.tipo_elegido : "otro") as OpcionPago)
+      ? ((["total", "minimo", "alterno"].includes(pago.tipo_elegido) ? pago.tipo_elegido : "otro") as OpcionPago)
       : ext && valorMinimo > 0
         ? "minimo"
         : "otro",
@@ -766,8 +794,7 @@ export function PagoForm({
 
   const elegir = (o: OpcionPago) => {
     setOpcion(o);
-    const v = o === "total" ? valorTotal : o === "minimo" ? valorMinimo : null;
-    setMonto(v);
+    setMonto(valorDe(o));
     setClaveMonto((k) => k + 1); // re-monta el input con el valor sugerido
   };
 
@@ -781,16 +808,17 @@ export function PagoForm({
       opcionesLibro,
     );
     const inferior = s.tipo_calculado === "inferior_minimo";
+    const esAlterno = s.tipo_calculado === "alterno";
     const saldoCuenta = cuenta
       ? cuenta.saldo + (pago && pago.cuenta_origen_id === cuenta.id ? pago.monto : 0) - monto
       : null;
     vista = (
-      <VistaPrevia tono={inferior ? "alerta" : "normal"}>
+      <VistaPrevia tono={inferior || esAlterno ? "alerta" : "normal"}>
         <Linea
           etiqueta="Se registra como"
           valor={
-            <strong className={inferior ? "text-destructive" : "text-success"}>
-              {inferior ? "! " : "✓ "}
+            <strong className={inferior ? "text-destructive" : esAlterno ? "text-warning" : "text-success"}>
+              {inferior ? "! " : esAlterno ? "◑ " : "✓ "}
               {ETIQUETA_TIPO_PAGO[s.tipo_calculado]}
             </strong>
           }
@@ -809,6 +837,12 @@ export function PagoForm({
           <p className="flex gap-2 font-semibold">
             <AlertTriangleIcon className="size-4 shrink-0 text-warning" aria-hidden="true" />
             Queda por debajo del mínimo: el banco cobrará intereses de mora y puede reportarte.
+          </p>
+        ) : null}
+        {esAlterno ? (
+          <p className="flex gap-2 font-semibold">
+            <AlertTriangleIcon className="size-4 shrink-0 text-warning" aria-hidden="true" />
+            No genera mora, pero tu banco difiere el saldo a más cuotas, pagarás más intereses y no se puede revertir.
           </p>
         ) : null}
         {saldoCuenta !== null ? (
@@ -846,6 +880,15 @@ export function PagoForm({
         opciones={[
           { valor: "total", etiqueta: "Total", detalle: formatearCOP(valorTotal) },
           { valor: "minimo", etiqueta: "Mínimo", detalle: ext ? formatearCOP(valorMinimo) : "—" },
+          ...(valorAlterno || opcion === "alterno"
+            ? [
+                {
+                  valor: "alterno" as const,
+                  etiqueta: "Mínimo alterno",
+                  detalle: valorAlterno === null ? "—" : formatearCOP(valorAlterno),
+                },
+              ]
+            : []),
           { valor: "otro", etiqueta: "Otro valor" },
         ]}
         valor={opcion}
@@ -861,7 +904,7 @@ export function PagoForm({
           defaultValue={monto}
           onValor={(v) => {
             setMonto(v);
-            if (opcion !== "otro" && v !== (opcion === "total" ? valorTotal : valorMinimo)) setOpcion("otro");
+            if (opcion !== "otro" && v !== valorDe(opcion)) setOpcion("otro");
           }}
           required
         />

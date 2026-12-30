@@ -1,6 +1,6 @@
 # 09 · Mejoras: tarjetas, notificaciones, deudas entre usuarios y "El parche"
 
-> Diseño y decisiones **antes de construir**. Escrito el 30-dic-2026. Nada de esto está implementado.
+> Diseño y decisiones **antes de construir**. Escrito el 30-dic-2026. F9.1 está publicada; lo demás no está construido.
 > Cada decisión trae una recomendación (**R**); es la que se usa si no se dice otra cosa.
 > **Confirmado por Omar (30-dic-2026):** decisiones 1 (pago mínimo alterno), 4 (cada quien ve solo sus deudas), 5 (la invitación llega al superadmin) y dólares por tarjeta, con deudas y pagos mínimos separados (§6). En las demás se usa la recomendación.
 

@@ -47,6 +47,7 @@ import { formatearCOP } from "@/lib/domain/dinero";
 import { etiquetaRelativa } from "@/lib/domain/obligaciones";
 import {
   ETIQUETA_TIPO_COMPRA,
+  extractoCubierto,
   extractoPendiente,
   mejorDiaDeCompra,
   proximoCorte,
@@ -126,7 +127,8 @@ export function DetalleTarjetaPantalla({
   const facturaSiguiente = cuotas
     .filter((q) => q.corte.slice(0, 7) === corteSiguiente.slice(0, 7))
     .reduce((a, q) => a + q.valor, 0);
-  const vencido = Boolean(u && u.fecha_limite_pago < hoy && u.pagado < u.pago_minimo - 1000);
+  const alternoVigente = extractos.find((e) => e.id === u?.id)?.pago_alterno_banco ?? null;
+  const vencido = Boolean(u && u.fecha_limite_pago < hoy && !extractoCubierto({ ...u, minimo: u.pago_minimo }));
 
   const tituloHoja =
     hoja?.tipo === "compra"
@@ -275,6 +277,9 @@ export function DetalleTarjetaPantalla({
                     </div>
                     <Fila etiqueta="Pago total" valor={formatearCOP(u.pago_total)} />
                     <Fila etiqueta="Pago mínimo" valor={formatearCOP(u.pago_minimo)} />
+                    {alternoVigente ? (
+                      <Fila etiqueta="Pago mínimo alterno" valor={formatearCOP(alternoVigente)} />
+                    ) : null}
                     <Fila etiqueta="Ya pagado" valor={formatearCOP(u.pagado)} />
                     <Fila
                       etiqueta="Fecha límite"
@@ -388,13 +393,13 @@ export function DetalleTarjetaPantalla({
           >
             {extractos.map((e) => {
               const cerrado = e.estado_periodo === "cerrado";
-              const vence = e.fecha_limite_pago < hoy && e.pagado < Number(e.pago_minimo_banco) - 1000;
+              const vence = e.fecha_limite_pago < hoy && !extractoCubierto({ ...e, minimo: e.pago_minimo_banco });
               return (
                 <FilaLista
                   key={e.id}
                   onClick={cerrado || !t.activa ? undefined : () => setHoja({ tipo: "extracto", extracto: e })}
                   titulo={`Corte ${fechaMedia(e.fecha_corte)}`}
-                  sub={`Total ${formatearCOP(e.pago_total_banco)} · mínimo ${formatearCOP(e.pago_minimo_banco)} · pagar antes del ${fechaCorta(e.fecha_limite_pago)}`}
+                  sub={`Total ${formatearCOP(e.pago_total_banco)} · mínimo ${formatearCOP(e.pago_minimo_banco)}${e.pago_alterno_banco ? ` · alterno ${formatearCOP(e.pago_alterno_banco)}` : ""} · pagar antes del ${fechaCorta(e.fecha_limite_pago)}`}
                   valor={
                     <span className="flex flex-col items-end">
                       <span className={e.otros_generados > 0 ? "text-warning" : undefined}>

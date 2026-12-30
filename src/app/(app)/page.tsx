@@ -22,7 +22,7 @@ import {
 import { nombrePeriodo, primerDiaDelPeriodo } from "@/lib/domain/periodos";
 import { serverEnv } from "@/lib/env.server";
 import { obtenerPeriodoActual, obtenerPeriodoSeleccionado } from "@/lib/periodo-seleccionado";
-import { extractoPendiente, UMBRAL_UTILIZACION_ALERTA } from "@/lib/domain/tarjetas";
+import { extractoCubierto, extractoPendiente, UMBRAL_UTILIZACION_ALERTA } from "@/lib/domain/tarjetas";
 import { contarPorRevisar } from "@/lib/atajos-datos";
 import { createClient } from "@/lib/supabase/server";
 import { obtenerPagosTarjetaMes, obtenerTarjetas } from "@/lib/tarjetas";
@@ -158,7 +158,7 @@ export default async function InicioPage() {
         href: `/tarjetas/${t.id}?registrar=extracto`,
         ...ALERTA_TC,
       });
-    if (u && u.fecha_limite_pago < hoy && u.pagado < u.pago_minimo - 1000)
+    if (u && u.fecha_limite_pago < hoy && !extractoCubierto({ ...u, minimo: u.pago_minimo }))
       alertasTC.push({
         clave: `min:${t.id}:${u.fecha_corte}`,
         texto: `${t.nombre}: ${u.pagado > 0 ? "el pago quedó por debajo del mínimo" : "no se registró pago"} del extracto que venció el ${u.fecha_limite_pago.slice(8)}/${u.fecha_limite_pago.slice(5, 7)}.`,
@@ -284,7 +284,7 @@ export default async function InicioPage() {
     });
 
   // Tarjetas cuyo extracto cortó este mes y se paga en otro: no están en "Por pagar" de este mes.
-  const tarjetasDespues = pagosTarjeta.filter((p) => p.situacion === "vence_despues" && p.pagado < p.minimo);
+  const tarjetasDespues = pagosTarjeta.filter((p) => p.situacion === "vence_despues" && !extractoCubierto(p));
 
   // Salud financiera (F5): score del mes y la acción de mayor impacto.
   const indicadoresSalud = saludMes.insumos ? calcularIndicadores(saludMes.insumos, paramsSalud.umbrales) : [];

@@ -50,12 +50,14 @@ export function BarraUtilizacion({
 const VARIANTE_EXTRACTO: Record<EstadoExtracto, "neutral" | "success" | "warning" | "danger" | "info"> = {
   pendiente: "neutral",
   parcial: "warning",
+  alterno_cubierto: "warning",
   minimo_cubierto: "info",
   pagado_total: "success",
 };
 const SIMBOLO_EXTRACTO: Record<EstadoExtracto, string> = {
   pendiente: "○",
   parcial: "◐",
+  alterno_cubierto: "◑",
   minimo_cubierto: "◑",
   pagado_total: "✓",
 };
@@ -75,6 +77,7 @@ const VARIANTE_PAGO: Record<TipoPago, "neutral" | "success" | "warning" | "dange
   total: "success",
   minimo: "info",
   otro: "neutral",
+  alterno: "warning",
   inferior_minimo: "danger",
 };
 

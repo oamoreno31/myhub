@@ -51,6 +51,8 @@ function escenario(semilla: number): Escenario {
   const compras: Escenario["compras"] = [];
   const extractos: Escenario["extractos"] = [];
   const pagos: Escenario["pagos"] = [];
+  // Generador aparte: agregar el alterno no cambia los escenarios que ya se probaban.
+  const r2 = azar(semilla + 1);
   let deuda = 0;
   for (let m = 0; m < 6; m++) {
     const mes = `2026-${String(3 + m).padStart(2, "0")}`;
@@ -68,12 +70,14 @@ function escenario(semilla: number): Escenario {
     const corte = `${mes}-${String(Math.min(diaCorte, 28)).padStart(2, "0")}`;
     const total = Math.max(0, Math.round(deuda * (0.95 + r() * 0.12)));
     const minimo = Math.round(total * (0.1 + r() * 0.3));
+    const alterno = minimo > 20000 && r2() < 0.8 ? Math.round(minimo * (0.2 + r2() * 0.25)) : null;
     const desglose = r() < 0.4;
     extractos.push({
       fecha_corte: corte,
       fecha_limite_pago: sumarDias(corte, 15),
       pago_total_banco: total,
       pago_minimo_banco: minimo,
+      pago_alterno_banco: alterno,
       intereses: desglose ? entre(0, 60000) : null,
       cuota_manejo: desglose ? 32900 : null,
     });
@@ -83,6 +87,15 @@ function escenario(semilla: number): Escenario {
       pagos.push({ fecha: sumarDias(corte, entre(-3, 20)), monto });
       deuda -= monto;
     }
+  }
+  // En la mitad de los escenarios el último extracto queda pagado solo con el mínimo alterno.
+  const ultimo = extractos[extractos.length - 1];
+  if (semilla % 2 === 0 && ultimo.pago_alterno_banco) {
+    const anteriores = pagos.filter((p) => p.fecha < ultimo.fecha_corte);
+    pagos.splice(0, pagos.length, ...anteriores, {
+      fecha: sumarDias(ultimo.fecha_corte, 5),
+      monto: ultimo.pago_alterno_banco,
+    });
   }
   return { diaCorte, compras, extractos, pagos };
 }
@@ -121,8 +134,8 @@ async function cargar(e: Escenario, i: number) {
   }
   for (const x of e.extractos) {
     await db.query(
-      `insert into extractos_tc (tarjeta_id, fecha_corte, fecha_limite_pago, pago_total_banco, pago_minimo_banco, intereses, cuota_manejo)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
+      `insert into extractos_tc (tarjeta_id, fecha_corte, fecha_limite_pago, pago_total_banco, pago_minimo_banco, intereses, cuota_manejo, pago_alterno_banco)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [
         tarjeta,
         x.fecha_corte,
@@ -131,6 +144,7 @@ async function cargar(e: Escenario, i: number) {
         x.pago_minimo_banco,
         x.intereses,
         x.cuota_manejo,
+        x.pago_alterno_banco,
       ],
     );
   }
@@ -191,6 +205,7 @@ describe("contrato recalcular_tarjeta ↔ libroMayor", () => {
         ...x,
         pago_total_banco: Number(x.pago_total_banco),
         pago_minimo_banco: Number(x.pago_minimo_banco),
+        pago_alterno_banco: num(x.pago_alterno_banco),
       })),
       bd.pagos,
       { diaCorte: e.diaCorte },
@@ -228,8 +243,14 @@ describe("contrato recalcular_tarjeta ↔ libroMayor", () => {
   });
 
   it("los escenarios cubren todas las ramas", () => {
-    expect([...vistos.tipos].sort()).toEqual(["inferior_minimo", "minimo", "otro", "total"]);
-    expect([...vistos.estados].sort()).toEqual(["minimo_cubierto", "pagado_total", "parcial", "pendiente"]);
+    expect([...vistos.tipos].sort()).toEqual(["alterno", "inferior_minimo", "minimo", "otro", "total"]);
+    expect([...vistos.estados].sort()).toEqual([
+      "alterno_cubierto",
+      "minimo_cubierto",
+      "pagado_total",
+      "parcial",
+      "pendiente",
+    ]);
     expect(vistos.alertas.size).toBe(2);
     expect(vistos.aFavor).toBeGreaterThan(0);
   });

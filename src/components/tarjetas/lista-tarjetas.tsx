@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatearCOP } from "@/lib/domain/dinero";
 import { etiquetaRelativa } from "@/lib/domain/obligaciones";
-import { extractoPendiente } from "@/lib/domain/tarjetas";
+import { extractoCubierto, extractoPendiente } from "@/lib/domain/tarjetas";
 import type { TarjetaResumen } from "@/lib/tarjetas";
 import { cn } from "@/lib/utils";
 import { type CuentaPago, TarjetaForm } from "./formularios";
@@ -126,7 +126,7 @@ function FichaTarjeta({ t, hoy }: { t: TarjetaResumen; hoy: string }) {
     t.primera_actividad,
   );
   const porPagar = u ? Math.max(u.pago_minimo - u.pagado, 0) : 0;
-  const vencido = Boolean(u && u.fecha_limite_pago < hoy && u.pagado < u.pago_minimo - 1000);
+  const vencido = Boolean(u && u.fecha_limite_pago < hoy && !extractoCubierto({ ...u, minimo: u.pago_minimo }));
 
   return (
     <Link
@@ -160,7 +160,7 @@ function FichaTarjeta({ t, hoy }: { t: TarjetaResumen; hoy: string }) {
         ) : u ? (
           <>
             <span className={cn("text-muted-foreground", vencido && "font-semibold text-destructive")}>
-              {u.estado === "pagado_total" || u.estado === "minimo_cubierto"
+              {u.estado === "pagado_total" || u.estado === "minimo_cubierto" || u.estado === "alterno_cubierto"
                 ? `Extracto del ${fechaCorta(u.fecha_corte)}`
                 : `Mínimo ${formatearCOP(porPagar)} · vence ${etiquetaRelativa(u.fecha_limite_pago, hoy)}`}
             </span>

@@ -236,6 +236,7 @@ export const extractoSchema = z
     fecha_limite_pago: fechaISO,
     pago_total_banco: monto({ permitirCero: true }),
     pago_minimo_banco: monto({ permitirCero: true }),
+    pago_alterno_banco: montoOpcional.default(null),
     intereses: montoOpcional,
     cuota_manejo: montoOpcional,
     seguros: montoOpcional,
@@ -244,11 +245,13 @@ export const extractoSchema = z
   .superRefine((e, ctx) => {
     if (e.pago_minimo_banco > e.pago_total_banco)
       ctx.addIssue({ code: "custom", path: ["pago_minimo_banco"], message: "No puede ser mayor al pago total" });
+    if (e.pago_alterno_banco !== null && (e.pago_alterno_banco <= 0 || e.pago_alterno_banco >= e.pago_minimo_banco))
+      ctx.addIssue({ code: "custom", path: ["pago_alterno_banco"], message: "Debe ser menor al pago mínimo" });
     if (e.fecha_limite_pago < e.fecha_corte)
       ctx.addIssue({ code: "custom", path: ["fecha_limite_pago"], message: "Debe ser posterior al corte" });
   });
 
-export const TIPOS_PAGO_TC = ["total", "minimo", "otro"] as const;
+export const TIPOS_PAGO_TC = ["total", "minimo", "alterno", "otro"] as const;
 
 export const pagoTCSchema = z.object({
   id: uuidOpcional,

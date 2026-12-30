@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { formatearCOP } from "@/lib/domain/dinero";
 import { etiquetaRelativa } from "@/lib/domain/obligaciones";
 import { nombrePeriodo } from "@/lib/domain/periodos";
-import type { PagoTarjetaDelMes } from "@/lib/domain/tarjetas";
+import { extractoCubierto, type PagoTarjetaDelMes } from "@/lib/domain/tarjetas";
 
 const dia = (f: string) => `${f.slice(8)}/${f.slice(5, 7)}`;
 const mes = (f: string) => nombrePeriodo(f.slice(0, 7)).split(" ")[0].toLowerCase();
@@ -15,7 +15,8 @@ function estado(p: PagoTarjetaDelMes) {
   if (p.situacion === "corte_pendiente") return { variante: "neutral", texto: "○ Sin corte aún" } as const;
   if (p.total !== null && p.pagado > 0 && p.pagado >= p.total - 1000)
     return { variante: "success", texto: "✓ Pago total" } as const;
-  if (p.pagado > 0 && p.pagado >= p.minimo) return { variante: "success", texto: "✓ Mínimo cubierto" } as const;
+  if (p.estado === "alterno_cubierto") return { variante: "info", texto: "◑ Alterno cubierto" } as const;
+  if (p.pagado > 0 && extractoCubierto(p)) return { variante: "success", texto: "✓ Mínimo cubierto" } as const;
   if (p.pagado > 0) return { variante: "warning", texto: "◐ Parcial" } as const;
   return { variante: "neutral", texto: `○ Vence en ${mes(p.limite)}` } as const;
 }
@@ -74,7 +75,7 @@ export function PagosTarjeta({
                       Registrar
                     </Link>
                   </Button>
-                ) : p.pagado < p.minimo ? (
+                ) : !extractoCubierto(p) ? (
                   <Button size="sm" asChild className="min-w-18">
                     <Link href={`/tarjetas/${p.tarjeta_id}?pagar=1`} aria-label={`Pagar ${p.nombre}`}>
                       Pagar
