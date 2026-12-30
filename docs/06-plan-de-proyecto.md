@@ -122,6 +122,7 @@ Supuesto de dedicación: ~12 h/semana (en paralelo con Devtopia). Ajustable.
 - [x] **F9.1** Pago mínimo alterno (docs/09 §2): campo opcional en el extracto, opción al pagar y estado "Alterno cubierto". Migración `20261230000200_pago_minimo_alterno.sql`. **Aplicada en producción el 30-dic-2026**
 - [x] **F9.2** Notificaciones push (docs/09 §3): activación por dispositivo en *Configuración → Notificaciones*, prueba, aviso de las 9 a. m. sin montos y apagado al cerrar sesión. Migración `20261230000300_notificaciones_push.sql`; llave `VAPID_PRIVATE_KEY` en Vercel (la pone Omar). **Aplicada en producción el 30-dic-2026**
 - [x] **F9.3** Amigos y deudas compartidas (docs/09 §4): pantalla *Amigos* con solicitudes, deudas y pagos que aceptan ambos (2 días), invitaciones a personas sin cuenta en *Usuarios* y avisos por notificación o correo. Migración `20261230000400_amigos_y_deudas.sql`. **Aplicada en producción el 30-dic-2026**
+- [x] **F9.4** El parche (docs/09 §5): grupos con amigos e invitados, gastos en partes iguales o distintas, cuentas claras, pagos que confirma quien recibe, auditoría y cierre. Migración `20261230000500_el_parche.sql`. **Aplicada en producción el 30-dic-2026**
 - [ ] **F7.3** Cuenta propia (`/configuracion/cuenta`, eliminar cuenta), MFA del superadmin, textos legales
 - Historial de migraciones corregido (las dos de F8 se habían aplicado a mano): `pnpm db:push` vuelve a ser seguro. Aplicar siempre las migraciones **antes** de desplegar el código que las usa.
 

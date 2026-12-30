@@ -384,7 +384,7 @@ describe("privacidad y protección", () => {
       `insert into movimientos (fecha, tipo, monto, cuenta_id, prestamo_otorgado_id)
        select '${hoy}', 'recuperacion_prestamo', 5, '${c}', id from prestamos_otorgados`,
     ])
-      await expect(db.query(sql), sql).rejects.toThrow(/compartida/);
+      await expect(db.query(sql), sql).rejects.toThrow(/compartid[oa]/);
     await db.query("update prestamos_otorgados set castigado_en = $1, motivo_castigo = 'No responde'", [hoy]);
     await como(BETO);
     for (const sql of [
@@ -394,7 +394,7 @@ describe("privacidad y protección", () => {
       `insert into pagos_deuda (deuda_id, cuenta_origen_id, fecha, monto, a_capital)
        select id, '${cuentas[BETO]}', '${hoy}', 5, 5 from deudas`,
     ])
-      await expect(db.query(sql), sql).rejects.toThrow(/compartida/);
+      await expect(db.query(sql), sql).rejects.toThrow(/compartid[oa]/);
   });
 
   it("los préstamos y deudas normales siguen funcionando igual", async () => {
@@ -423,7 +423,7 @@ describe("privacidad y protección", () => {
     await como(ANA);
     const lleno = (await uno<{ r: unknown }>("select exportar_respaldo() as r")).r;
     await db.query("select restaurar_respaldo($1)", [JSON.stringify(lleno)]);
-    await expect(db.query("delete from prestamos_otorgados")).rejects.toThrow(/compartida/);
+    await expect(db.query("delete from prestamos_otorgados")).rejects.toThrow(/compartid[oa]/);
     await confirmar(await pagar(d, 10000));
     expect(await finanzas(ANA)).toMatchObject({ saldo: 910000, cobrar: 90000 });
     await db.query("select restaurar_respaldo($1)", [JSON.stringify(vacio)]);

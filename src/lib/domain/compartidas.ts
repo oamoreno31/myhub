@@ -165,6 +165,38 @@ const AVISOS: Record<string, { titulo: string; cuerpo: string; url?: string }> =
   pago_rechazado: { titulo: "Rechazaron un pago", cuerpo: "El saldo de la deuda no cambió." },
   anulacion_pedida: { titulo: "Piden anular una deuda compartida", cuerpo: "Solo se anula si tú también quieres." },
   deuda_anulada: { titulo: "Se anuló una deuda compartida", cuerpo: "Se quitó de las cuentas de ambos." },
+  parche_agregado: {
+    titulo: "Te agregaron a un parche",
+    cuerpo: "Toca para ver los gastos del grupo.",
+    url: "/parche",
+  },
+  parche_gasto_tuyo: {
+    titulo: "Registraron un gasto que pagaste",
+    cuerpo: "Indica de qué cuenta salió.",
+    url: "/parche",
+  },
+  parche_pago_por_confirmar: {
+    titulo: "Tienes un pago del parche por confirmar",
+    cuerpo: "Confirma solo si ya recibiste la plata.",
+    url: "/parche",
+  },
+  parche_pago_confirmado: {
+    titulo: "Confirmaron un pago del parche",
+    cuerpo: "Ya cuenta para los dos.",
+    url: "/parche",
+  },
+  parche_pago_rechazado: { titulo: "Rechazaron un pago del parche", cuerpo: "No se contabilizó nada.", url: "/parche" },
+  parche_pago_tuyo: {
+    titulo: "Registraron un pago que hiciste",
+    cuerpo: "Indica de qué cuenta salió.",
+    url: "/parche",
+  },
+  parche_anulado: {
+    titulo: "Anularon algo tuyo en un parche",
+    cuerpo: "Se quitó de tus cuentas. El motivo está en Auditoría.",
+    url: "/parche",
+  },
+  parche_cerrado: { titulo: "Se cerró un parche", cuerpo: "Toca para ver cómo quedaron las cuentas.", url: "/parche" },
 };
 
 export const TIPOS_AVISO = Object.keys(AVISOS);

@@ -100,8 +100,8 @@ describe("deudas compartidas", () => {
 
 describe("avisos", () => {
   it("cubre todos los tipos que genera la base", () => {
-    const sql = readFileSync("supabase/migrations/20261230000400_amigos_y_deudas.sql", "utf8");
-    const bloque = sql.slice(sql.indexOf("tipo in ("), sql.indexOf("enviado_en  timestamptz"));
+    const sql = readFileSync("supabase/migrations/20261230000500_el_parche.sql", "utf8");
+    const bloque = sql.slice(sql.indexOf("tipo in ("), sql.indexOf("-- Protección de los registros"));
     const enSql = [...bloque.matchAll(/'(\w+)'/g)].map((m) => m[1]);
     expect([...TIPOS_AVISO].sort()).toEqual(enSql.sort());
     expect(avisoCompartido("otro")).toBeNull();

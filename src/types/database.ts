@@ -1634,6 +1634,48 @@ isOneToOne: false
 "crear_deuda_compartida":
 { Args: { "p_amigo": string,"p_cuenta"?: string,"p_fecha": string,"p_fecha_esperada"?: string,"p_monto": number,"p_nota"?: string,"p_yo_preste": boolean }; Returns: string
                            },
+"crear_parche":
+{ Args: { "p_amigos": string[],"p_fin": string | null,"p_inicio": string,"p_invitados": string[],"p_nombre": string }; Returns: string
+                           },
+"agregar_integrante":
+{ Args: { "p_amigo"?: string,"p_nombre"?: string,"p_parche": string }; Returns: undefined
+                           },
+"quitar_integrante":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"cerrar_parche":
+{ Args: { "p_forzar"?: boolean,"p_id": string }; Returns: undefined
+                           },
+"registrar_gasto_parche":
+{ Args: { "p_categoria"?: string,"p_concepto": string,"p_conta"?: string,"p_cuenta"?: string,"p_fecha": string,"p_monto": number,"p_pagador": string,"p_parche": string,"p_partes": Json }; Returns: string
+                           },
+"contabilizar_gasto_parche":
+{ Args: { "p_categoria"?: string,"p_cuenta"?: string,"p_id": string }; Returns: undefined
+                           },
+"anular_gasto_parche":
+{ Args: { "p_id": string,"p_motivo": string }; Returns: undefined
+                           },
+"registrar_pago_parche":
+{ Args: { "p_a": string,"p_categoria"?: string,"p_cuenta"?: string,"p_de": string,"p_fecha": string,"p_monto": number,"p_parche": string }; Returns: string
+                           },
+"responder_pago_parche":
+{ Args: { "p_confirmar": boolean,"p_cuenta"?: string,"p_id": string }; Returns: undefined
+                           },
+"contabilizar_pago_parche":
+{ Args: { "p_categoria"?: string,"p_cuenta"?: string,"p_id": string }; Returns: undefined
+                           },
+"cancelar_pago_parche":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"anular_pago_parche":
+{ Args: { "p_id": string,"p_motivo": string }; Returns: undefined
+                           },
+"mis_parches":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"detalle_parche":
+{ Args: { "p_id": string }; Returns: Json
+                           },
 "mis_amistades":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },

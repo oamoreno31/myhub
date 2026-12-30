@@ -5,6 +5,7 @@ import {
   BuildingIcon,
   HandCoinsIcon,
   HandshakeIcon,
+  PartyPopperIcon,
   LandmarkIcon,
   LockIcon,
   PencilIcon,
@@ -310,7 +311,7 @@ export function PantallaDeudas({
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate font-semibold">{p.deudor}</span>
                           <span className="truncate text-xs text-muted-foreground">
-                            {p.compartida_id ? "Con un amigo · " : ""}
+                            {p.compartida_id ? "Con un amigo · " : p.parche_id ? "De un parche · " : ""}
                             {fechaMedia(p.fecha)} · prestaste {formatearCOP(p.monto)}
                             {p.fecha_esperada && p.estado !== "pagado"
                               ? ` · quedó para el ${fechaCorta(p.fecha_esperada)}`
@@ -514,6 +515,7 @@ function DetallePrestamo({
   onEliminarAbono: (id: string) => void;
 }) {
   const e = ESTADOS_PRESTAMO[p.estado];
+  const ajeno = Boolean(p.compartida_id || p.parche_id);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2 rounded-xl bg-muted/70 px-4 py-3 text-sm">
@@ -541,17 +543,24 @@ function DetallePrestamo({
             </Link>
           </Button>
         ) : null}
-        {p.saldo > 0 && !p.compartida_id ? (
+        {p.parche_id ? (
+          <Button asChild>
+            <Link href={`/parche/${p.parche_id}`}>
+              <PartyPopperIcon /> Pagos y cambios en El parche
+            </Link>
+          </Button>
+        ) : null}
+        {p.saldo > 0 && !ajeno ? (
           <Button onClick={onAbonar}>
             <HandCoinsIcon /> Registrar abono
           </Button>
         ) : null}
-        {!p.cerrado && !p.compartida_id ? (
+        {!p.cerrado && !ajeno ? (
           <Button variant="outline" onClick={onEditar}>
             <PencilIcon /> Editar
           </Button>
         ) : null}
-        {p.saldo > 0 && !p.castigado_en ? (
+        {p.saldo > 0 && !p.castigado_en && !p.parche_id ? (
           <Button variant="outline" onClick={onCastigar}>
             <UserXIcon /> Castigar
           </Button>
@@ -581,7 +590,7 @@ function DetallePrestamo({
                   </span>
                 </span>
                 <strong className="text-success">+ {formatearCOP(a.monto)}</strong>
-                {p.compartida_id ? null : a.cerrado ? (
+                {ajeno ? null : a.cerrado ? (
                   <LockIcon className="size-3.5 text-muted-foreground" aria-label="Mes cerrado" />
                 ) : (
                   <>
@@ -615,7 +624,7 @@ function DetallePrestamo({
         )}
       </section>
 
-      {p.n_abonos === 0 && !p.cerrado && !p.compartida_id ? (
+      {p.n_abonos === 0 && !p.cerrado && !ajeno ? (
         <BotonConfirmar
           etiqueta="Eliminar préstamo"
           titulo={`¿Eliminar el préstamo a ${p.deudor}?`}

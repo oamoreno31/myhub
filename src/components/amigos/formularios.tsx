@@ -20,7 +20,7 @@ import { type DeudaCompartida, disponibleParaPagar, type PagoCompartido } from "
 import { formatearCOP } from "@/lib/domain/dinero";
 
 /** Cuenta propia. `opcional` agrega "No mover ninguna cuenta", para deudas que ya venían de antes. */
-function CampoCuenta({
+export function CampoCuenta({
   id,
   etiqueta,
   cuentas,
@@ -61,7 +61,7 @@ function CampoCuenta({
 }
 
 /** Saldo de la cuenta después de que entre (+) o salga (−) la plata. */
-function LineaSaldo({ cuenta, cambio }: { cuenta?: CuentaSimple; cambio: number }) {
+export function LineaSaldo({ cuenta, cambio }: { cuenta?: CuentaSimple; cambio: number }) {
   return cuenta ? (
     <Linea etiqueta={`Saldo de ${cuenta.nombre} después`} valor={formatearCOP(cuenta.saldo + cambio)} />
   ) : (

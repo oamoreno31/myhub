@@ -28,6 +28,7 @@ import { createClient } from "@/lib/supabase/server";
 import { obtenerPagosTarjetaMes, obtenerTarjetas } from "@/lib/tarjetas";
 import { obtenerAmistades, obtenerDeudasCompartidas } from "@/lib/amigos";
 import { porResponder } from "@/lib/domain/compartidas";
+import { obtenerParches } from "@/lib/parche";
 import { obtenerDeudas, obtenerPrestamos, obtenerReembolsos } from "@/lib/deudas";
 import { estadoPrestamo } from "@/lib/domain/deudas";
 import { obtenerCategoriasGasto, obtenerConsumo, obtenerPatrimonio, obtenerPresupuesto } from "@/lib/analisis";
@@ -79,6 +80,7 @@ export default async function InicioPage() {
     pagosTarjeta,
     amistades,
     compartidas,
+    parches,
   ] = await Promise.all([
     necesitaBienvenida(),
     obtenerObligacionesMes(fila.id),
@@ -122,6 +124,7 @@ export default async function InicioPage() {
     obtenerPagosTarjetaMes(periodo, hoy),
     obtenerAmistades(),
     obtenerDeudasCompartidas(),
+    obtenerParches(),
   ]);
 
   const r = resumen.data;
@@ -245,6 +248,19 @@ export default async function InicioPage() {
       tono: "atencion",
       icono: "revisar",
       accion: "Revisar",
+    });
+  const conPendientes = parches.filter((p) => p.pendientes > 0);
+  if (conPendientes.length > 0)
+    alertas.push({
+      clave: `parche:${conPendientes.length}:${conPendientes.reduce((a, p) => a + p.pendientes, 0)}:${conPendientes[0].id}`,
+      texto:
+        conPendientes.length === 1
+          ? `El parche ${conPendientes[0].nombre} espera tu respuesta.`
+          : `${conPendientes.length} parches esperan tu respuesta.`,
+      href: conPendientes.length === 1 ? `/parche/${conPendientes[0].id}` : "/parche",
+      tono: "atencion",
+      icono: "deuda",
+      accion: "Responder",
     });
   const deAmigos = porResponder(amistades, compartidas);
   if (deAmigos.length > 0)

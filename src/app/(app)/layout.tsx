@@ -62,7 +62,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       categorias={catalogos.categorias}
       pendientes={pendientes}
       prestamos={prestamos
-        .filter((p) => p.saldo > 0 && !p.castigado_en && !p.compartida_id)
+        .filter((p) => p.saldo > 0 && !p.castigado_en && !p.compartida_id && !p.parche_id)
         .map((p) => ({ id: p.id, deudor: p.deudor, saldo: p.saldo }))}
       tarjetas={tarjetas
         .filter((t) => t.activa)

@@ -174,8 +174,8 @@ export function SeccionNotificaciones({
           </Casilla>
           <h2 className="mt-2 border-t pt-4 font-semibold">Cuando un amigo te escribe</h2>
           <p className="text-sm text-muted-foreground">
-            Solicitudes, deudas por aceptar y pagos por confirmar. Llegan a tus dispositivos activados o, si no tienes
-            ninguno, a tu correo. Nunca muestran nombres ni montos.
+            Solicitudes, deudas por aceptar, pagos por confirmar y novedades de El parche. Llegan a tus dispositivos
+            activados o, si no tienes ninguno, a tu correo. Nunca muestran nombres ni montos.
           </p>
           <Casilla name="avisos_amigos" defaultChecked={amigos}>
             Avisarme de mis amigos

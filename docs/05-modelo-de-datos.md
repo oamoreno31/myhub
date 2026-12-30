@@ -230,6 +230,19 @@ Tablas en el esquema `compartido` (sin permisos para nadie; no expuesto por la A
 | `tomar_avisos()` | Solo `service_role`: entrega cada aviso una sola vez. |
 | `compartido.proteger_registro()` | Trigger en `prestamos_otorgados`, `deudas`, `pagos_deuda` y `movimientos`: impide cambiar un lado sin acuerdo. |
 
+### 5.4 El parche (F9.4, docs/09 §5)
+
+También en `compartido`: `parches`, `integrantes` (sin `user_id` = invitado), `parche_gastos`, `gasto_partes` (suman exacto el gasto), `parche_pagos`, `asientos` (qué movimiento o préstamo propio nació de cada gasto o pago) y `parche_eventos` (auditoría; solo se agrega).
+
+| Función (sesión) | Qué hace |
+|---|---|
+| `mis_parches()`, `detalle_parche(id)` | Lecturas solo para integrantes, sin cuentas ni correos de nadie. |
+| `crear_parche`, `agregar_`, `quitar_integrante`, `cerrar_parche` | Solo quien lo creó; cada quien puede salirse si no aparece en gastos. |
+| `registrar_`, `contabilizar_`, `anular_gasto_parche` | Cualquier integrante registra; quien pagó dice de qué cuenta salió; quien creó el parche anula con motivo. |
+| `registrar_`, `responder_`, `contabilizar_`, `cancelar_`, `anular_pago_parche` | Quien paga registra y quien recibe confirma; por un invitado responde quien creó el parche. |
+
+Contabilidad: mi parte de lo que pago es `gasto` y el resto un `prestamo_otorgado`; lo que recibo es `recuperacion_prestamo`; lo que pago a otro es `gasto`. `compartido.liquidar` ajusta al cerrar. `compartido.proteger_movimiento()` impide borrar o cambiar el movimiento que originó un registro compartido (también los de 5.3).
+
 ## 6. Triggers
 
 | Trigger | Tabla | Acción |

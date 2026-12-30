@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { esEndpointPush } from "@/lib/domain/push";
-import { parsearMontoCOP } from "@/lib/domain/dinero";
+import { aCentavos, parsearMontoCOP } from "@/lib/domain/dinero";
 import { esPeriodoValido } from "@/lib/domain/periodos";
 
 /** Campos ausentes del FormData o vacíos → null. */
@@ -659,6 +659,89 @@ export const pagoCompartidoSchema = z.object({
 });
 
 export const respuestaPagoSchema = z.object({ id: uuid, cuenta_id: uuid });
+
+// ── El parche (F9.4) ─────────────────────────────────────────────────────
+
+const motivo = z
+  .string({ message: "Escribe el motivo" })
+  .trim()
+  .min(1, "Escribe el motivo")
+  .max(200, "Máximo 200 caracteres");
+
+export const parcheSchema = z
+  .object({
+    nombre: z
+      .string({ message: "Escribe el nombre" })
+      .trim()
+      .min(1, "Escribe el nombre")
+      .max(60, "Máximo 60 caracteres"),
+    fecha_inicio: fechaISO,
+    fecha_fin: fechaOpcional,
+    amigos: z.array(uuid).max(29),
+    /** Nombres separados por coma o por línea. */
+    invitados: z
+      .string()
+      .default("")
+      .transform((t) => t.split(/[,\n]/).flatMap((n) => n.trim() || []))
+      .pipe(z.array(z.string().max(60, "Cada nombre puede tener hasta 60 caracteres")).max(29, "Máximo 30 personas")),
+  })
+  .refine((d) => !d.fecha_fin || d.fecha_fin >= d.fecha_inicio, {
+    path: ["fecha_fin"],
+    message: "Debe ser posterior al inicio",
+  });
+
+export const integranteSchema = z
+  .object({ parche_id: uuid, amigo_id: uuidOpcional, nombre: textoOpcional(60) })
+  .refine((d) => d.amigo_id || d.nombre, { path: ["nombre"], message: "Escribe el nombre" });
+
+const partes = z.preprocess(
+  (v) => {
+    try {
+      return JSON.parse(String(v));
+    } catch {
+      return null;
+    }
+  },
+  z
+    .array(z.object({ integrante: uuid, monto: z.number().positive() }), { message: "Elige entre quiénes se divide" })
+    .min(1, "Elige entre quiénes se divide"),
+);
+
+export const gastoParcheSchema = z
+  .object({
+    parche_id: uuid,
+    concepto: z
+      .string({ message: "Escribe qué se pagó" })
+      .trim()
+      .min(1, "Escribe qué se pagó")
+      .max(80, "Máximo 80 caracteres"),
+    monto: monto(),
+    fecha: fechaISO,
+    pagador: uuid,
+    partes,
+    conta: z.enum(["cuenta", "sin_cuenta", "pendiente"]).default("pendiente"),
+    cuenta_id: uuidOpcional,
+    categoria_id: uuidOpcional,
+  })
+  .refine((d) => d.partes.reduce((a, p) => a + aCentavos(p.monto), 0) === aCentavos(d.monto), {
+    path: ["partes"],
+    message: "Las partes no suman el total",
+  });
+
+/** Sin cuenta: ya lo registró aparte y no se mueve nada. */
+export const cuentaParcheSchema = z.object({ id: uuid, cuenta_id: uuidOpcional, categoria_id: uuidOpcional });
+
+export const pagoParcheSchema = z.object({
+  parche_id: uuid,
+  de: uuid,
+  a: uuid,
+  monto: monto(),
+  fecha: fechaISO,
+  cuenta_id: uuidOpcional,
+  categoria_id: uuidOpcional,
+});
+
+export const anularParcheSchema = z.object({ id: uuid, motivo });
 
 export const bloqueoSchema = z.object({
   user_id: uuid,

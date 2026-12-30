@@ -1,46 +1,20 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { type EstadoAccion, exito, falla } from "@/lib/acciones";
-import { avisarDespues } from "@/lib/avisos";
+import { type EstadoAccion, falla } from "@/lib/acciones";
+import { DESCONOCIDO, ejecutar, esId, invalido } from "@/lib/compartido";
 import { formatearCOP } from "@/lib/domain/dinero";
-import { createClient } from "@/lib/supabase/server";
 import {
   amistadSchema,
   deudaCompartidaSchema,
-  erroresPorCampo,
   pagoCompartidoSchema,
   respuestaDeudaSchema,
   respuestaPagoSchema,
-  uuid,
 } from "@/lib/validaciones";
 
 /*
  * Amigos y deudas compartidas (F9.3). Las reglas (quién puede qué, plazos y contabilidad) las exige la
  * base en cada función; aquí solo se valida la forma y se traducen los mensajes.
  */
-
-type Rpc = (supabase: Awaited<ReturnType<typeof createClient>>) => PromiseLike<{
-  data: unknown;
-  error: { code: string; message: string } | null;
-}>;
-
-async function ejecutar(rpc: Rpc, mensaje: string | ((data: unknown) => string)): Promise<EstadoAccion> {
-  const { data, error } = await rpc(await createClient());
-  if (error) return falla(error);
-  avisarDespues();
-  revalidatePath("/", "layout");
-  return exito(typeof mensaje === "string" ? mensaje : mensaje(data));
-}
-
-const invalido = (error: Parameters<typeof erroresPorCampo>[0]): EstadoAccion => ({
-  ok: false,
-  error: "Revisa los campos marcados.",
-  errores: erroresPorCampo(error),
-});
-
-const esId = (id: unknown): id is string => uuid.safeParse(id).success;
-const DESCONOCIDO = "No se encontró el registro.";
 
 // ── Amigos ───────────────────────────────────────────────────────────────
 

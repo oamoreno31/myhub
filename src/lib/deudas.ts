@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { obtenerDeudasCompartidas } from "@/lib/amigos";
 import type { TipoDeuda } from "@/lib/domain/deudas";
+import { obtenerParches } from "@/lib/parche";
 import { createClient } from "@/lib/supabase/server";
 import type { Vista } from "@/types/db";
 
@@ -144,6 +145,8 @@ export type DetalleDeuda = NonNullable<Awaited<ReturnType<typeof obtenerDetalleD
 
 export type PrestamoUI = ReturnType<typeof normalizarPrestamo> & {
   compartida_id: string | null;
+  /** Nació de un parche que sigue abierto: se maneja desde allá. Al cerrarse, vuelve a ser un préstamo normal. */
+  parche_id: string | null;
   abonos: {
     id: string;
     fecha: string;
@@ -179,7 +182,7 @@ function normalizarPrestamo(p: Vista<"v_prestamos_otorgados">) {
 /** Préstamos que hiciste, con sus abonos. */
 export const obtenerPrestamos = cache(async (): Promise<PrestamoUI[]> => {
   const supabase = await createClient();
-  const [prestamos, abonos, compartidas] = await Promise.all([
+  const [prestamos, abonos, compartidas, parches] = await Promise.all([
     supabase.from("v_prestamos_otorgados").select("*").order("fecha", { ascending: false }),
     supabase
       .from("v_movimientos")
@@ -187,12 +190,15 @@ export const obtenerPrestamos = cache(async (): Promise<PrestamoUI[]> => {
       .eq("tipo", "recuperacion_prestamo")
       .order("fecha", { ascending: false }),
     mapaCompartidas(),
+    obtenerParches(),
   ]);
   if (prestamos.error) throw new Error(prestamos.error.message);
   if (abonos.error) throw new Error(abonos.error.message);
+  const deParche = new Map(parches.flatMap((x) => (x.cerrado ? [] : x.prestamos.map((id) => [id, x.id] as const))));
   return (prestamos.data ?? []).map((p) => ({
     ...normalizarPrestamo(p),
     compartida_id: compartidas.get(p.id!) ?? null,
+    parche_id: deParche.get(p.id!) ?? null,
     abonos: (abonos.data ?? [])
       .filter((a) => a.prestamo_otorgado_id === p.id)
       .map((a) => ({

@@ -1,6 +1,6 @@
 # 09 · Mejoras: tarjetas, notificaciones, deudas entre usuarios y "El parche"
 
-> Diseño y decisiones **antes de construir**. Escrito el 30-dic-2026. F9.1, F9.2 y F9.3 están publicadas; lo demás no está construido.
+> Diseño y decisiones **antes de construir**. Escrito el 30-dic-2026. F9.1 a F9.4 están publicadas; F9.5 no está construida.
 > Cada decisión trae una recomendación (**R**); es la que se usa si no se dice otra cosa.
 > **Confirmado por Omar (30-dic-2026):** decisiones 1 (pago mínimo alterno), 4 (cada quien ve solo sus deudas), 5 (la invitación llega al superadmin) y dólares por tarjeta, con deudas y pagos mínimos separados (§6). En las demás se usa la recomendación.
 
@@ -82,6 +82,10 @@ Algunos bancos (p. ej. Banco de Bogotá) lo ofrecen: se paga **menos que el mín
 - Quien creó el grupo lo cierra. Si hay deudas sin saldar, debe confirmarlo; un grupo cerrado es de solo lectura.
 
 **Contabilidad sin doble conteo:** si pagas $ 300.000 por tres personas, tu gasto es $ 100.000 y te deben $ 200.000. Cuando te paguen, eso recupera la deuda y **no es un ingreso nuevo**. A quien te debe le queda un gasto de $ 100.000.
+
+**Al cerrar**, si alguien puso plata y también le tocaba parte de lo que pusieron otros, lo que se compensó pasa de préstamo a gasto: entra y sale el mismo valor de una de sus cuentas, así que ningún saldo cambia y su gasto queda igual a lo que consumió. Lo que de verdad le quedaron debiendo sigue como préstamo suyo.
+
+**Mientras el parche está abierto**, los registros que creó en las cuentas de cada quien no se editan ni borran por fuera. Si quien lo creó pierde el acceso a la app, lo administra el integrante activo más antiguo.
 
 **Decisión 8.** ¿Cómo se divide? **R: partes iguales entre quienes se elijan, y valores distintos por persona si se necesita.** Porcentajes, después.
 **Decisión 9.** Pagos de invitados: **R: los confirma quien recibe la plata**; si también es invitado, quien creó el grupo.
