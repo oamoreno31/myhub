@@ -8,16 +8,19 @@ import {
   SeccionObligaciones,
 } from "@/components/configuracion/secciones";
 import { SeccionAtajos } from "@/components/configuracion/seccion-atajos";
+import { SeccionNotificaciones } from "@/components/configuracion/seccion-notificaciones";
 import { SeccionDatos } from "@/components/configuracion/seccion-datos";
 import { obtenerDatosAtajos } from "@/lib/atajos-datos";
 import { EncabezadoPagina } from "@/components/layout/encabezado-pagina";
 import { BUCKET_RESPALDOS } from "@/lib/respaldos";
 import { Card } from "@/components/ui/card";
+import { fechaCorta } from "@/components/tarjetas/piezas";
 import { Pestanas } from "@/components/ui/pestanas";
 import { obtenerCatalogos } from "@/lib/datos";
 import { type Frecuencia, hoyISO } from "@/lib/domain/obligaciones";
 import { serverEnv } from "@/lib/env.server";
 import { obtenerPeriodoActual } from "@/lib/periodo-seleccionado";
+import { llavePublicaPush } from "@/lib/push";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Configuración" };
@@ -26,6 +29,7 @@ const SECCIONES = [
   { clave: "obligaciones", etiqueta: "Obligaciones recurrentes" },
   { clave: "cuentas", etiqueta: "Cuentas" },
   { clave: "categorias", etiqueta: "Categorías" },
+  { clave: "notificaciones", etiqueta: "Notificaciones" },
   { clave: "preferencias", etiqueta: "Preferencias" },
   { clave: "datos", etiqueta: "Datos y respaldo" },
   { clave: "atajos", etiqueta: "Atajos de iPhone" },
@@ -123,14 +127,33 @@ export default async function ConfiguracionPage({ searchParams }: PageProps<"/co
       .sort()
       .reverse();
     contenido = <SeccionDatos periodoActual={periodoActual} semanales={semanales} />;
+  } else if (seccion === "notificaciones") {
+    const [parametros, dispositivos] = await Promise.all([
+      supabase.from("parametros").select("recordatorios_email, recordatorios_push").maybeSingle(),
+      supabase
+        .from("suscripciones_push")
+        .select("id, nombre, endpoint, created_at")
+        .order("created_at", { ascending: false }),
+    ]);
+    if (dispositivos.error) throw new Error(dispositivos.error.message);
+    contenido = (
+      <SeccionNotificaciones
+        llavePublica={llavePublicaPush()}
+        dispositivos={(dispositivos.data ?? []).map((d) => ({
+          id: d.id,
+          nombre: d.nombre,
+          endpoint: d.endpoint,
+          desde: fechaCorta(hoyISO(new Date(d.created_at), serverEnv().APP_TIMEZONE)),
+        }))}
+        correo={parametros.data?.recordatorios_email ?? true}
+        push={parametros.data?.recordatorios_push ?? true}
+      />
+    );
   } else {
-    const { data } = await supabase.from("parametros").select("meta_ahorro_pct, recordatorios_email").maybeSingle();
+    const { data } = await supabase.from("parametros").select("meta_ahorro_pct").maybeSingle();
     contenido = (
       <Card>
-        <PreferenciasForm
-          metaAhorro={Number(data?.meta_ahorro_pct ?? 0.2)}
-          recordatorios={data?.recordatorios_email ?? true}
-        />
+        <PreferenciasForm metaAhorro={Number(data?.meta_ahorro_pct ?? 0.2)} />
       </Card>
     );
   }
@@ -139,7 +162,7 @@ export default async function ConfiguracionPage({ searchParams }: PageProps<"/co
     <div className="flex flex-col gap-6">
       <EncabezadoPagina
         titulo="Configuración"
-        descripcion="Tus obligaciones recurrentes, cuentas, categorías, preferencias, tus datos y los atajos del iPhone."
+        descripcion="Tus obligaciones recurrentes, cuentas, categorías, notificaciones, preferencias, tus datos y los atajos del iPhone."
       />
       <Pestanas
         etiqueta="Secciones de configuración"

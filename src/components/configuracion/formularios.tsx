@@ -498,7 +498,7 @@ export function PlantillaForm({
 
 // ── Preferencias ──────────────────────────────────────────────────────────
 
-export function PreferenciasForm({ metaAhorro, recordatorios }: { metaAhorro: number; recordatorios: boolean }) {
+export function PreferenciasForm({ metaAhorro }: { metaAhorro: number }) {
   const { onSubmit, pendiente, errores } = useAccion(guardarParametros);
   return (
     <form onSubmit={onSubmit} className="flex max-w-md flex-col gap-4" noValidate>
@@ -518,9 +518,6 @@ export function PreferenciasForm({ metaAhorro, recordatorios }: { metaAhorro: nu
           defaultValue={Math.round(metaAhorro * 100)}
         />
       </Campo>
-      <Casilla name="recordatorios_email" defaultChecked={recordatorios}>
-        Enviarme un correo a las 9 a. m. los días en que venza algo sin pagar
-      </Casilla>
       <Button type="submit" disabled={pendiente} className="self-start">
         {pendiente ? <Loader2Icon className="animate-spin" /> : null} Guardar preferencias
       </Button>

@@ -3,6 +3,7 @@
  * Los formularios envían FormData (todo texto); aquí se normaliza.
  */
 import { z } from "zod";
+import { esEndpointPush } from "@/lib/domain/push";
 import { parsearMontoCOP } from "@/lib/domain/dinero";
 import { esPeriodoValido } from "@/lib/domain/periodos";
 
@@ -155,7 +156,17 @@ export const reabrirSchema = z.object({
 
 export const parametrosSchema = z.object({
   meta_ahorro_pct: z.coerce.number({ message: "Porcentaje inválido" }).min(0).max(100),
-  recordatorios_email: checkbox,
+});
+
+// ── Notificaciones (F9.2) ────────────────────────────────────────────────
+
+export const avisosSchema = z.object({ recordatorios_email: checkbox, recordatorios_push: checkbox });
+
+export const dispositivoPushSchema = z.object({
+  endpoint: z.string().refine(esEndpointPush, "Servicio de avisos desconocido"),
+  p256dh: z.string().regex(/^[\w-]{80,100}$/),
+  auth: z.string().regex(/^[\w-]{16,40}$/),
+  nombre: z.string().trim().min(1).max(60),
 });
 
 // ── Tarjetas de crédito (F2) ─────────────────────────────────────────────

@@ -83,6 +83,19 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"suscripciones_push": {
+                  Row: {
+                    "auth": string,"created_at": string,"endpoint": string,"id": string,"nombre": string,"p256dh": string,"user_id": string
+                  }
+                  Insert: {
+                    "auth": string,"created_at"?: string,"endpoint": string,"id"?: string,"nombre": string,"p256dh": string,"user_id"?: string
+                  }
+                  Update: {
+                    "auth"?: string,"created_at"?: string,"endpoint"?: string,"id"?: string,"nombre"?: string,"p256dh"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"tokens_api": {
                   Row: {
                     "alcances": string[],"created_at": string,"expira_en": string | null,"id": string,"nombre": string,"prefijo": string,"revocado_en": string | null,"token_hash": string,"ultimo_uso_en": string | null,"ultimo_uso_fuente": string | null,"user_id": string,"usos": number
@@ -819,13 +832,13 @@ isOneToOne: false
                   ]
                 },"parametros": {
                   Row: {
-                    "alertas_ocultas": NonNullable<Json>,"created_at": string,"dia_inicio_mes": number,"imputacion_tc": string,"meta_ahorro_pct": number,"moneda": string,"recordatorios_email": boolean,"seguridad_social": NonNullable<Json>,"tasa_usura_ea": number | null,"umbral_conciliacion_abs": number,"umbral_conciliacion_pct": number,"umbrales_salud": NonNullable<Json>,"updated_at": string,"user_id": string,"zona_horaria": string
+                    "alertas_ocultas": NonNullable<Json>,"created_at": string,"dia_inicio_mes": number,"imputacion_tc": string,"meta_ahorro_pct": number,"moneda": string,"recordatorios_email": boolean,"recordatorios_push": boolean,"seguridad_social": NonNullable<Json>,"tasa_usura_ea": number | null,"umbral_conciliacion_abs": number,"umbral_conciliacion_pct": number,"umbrales_salud": NonNullable<Json>,"updated_at": string,"user_id": string,"zona_horaria": string
                   }
                   Insert: {
-                    "alertas_ocultas"?: NonNullable<Json>,"created_at"?: string,"dia_inicio_mes"?: number,"imputacion_tc"?: string,"meta_ahorro_pct"?: number,"moneda"?: string,"recordatorios_email"?: boolean,"seguridad_social"?: NonNullable<Json>,"tasa_usura_ea"?: number | null,"umbral_conciliacion_abs"?: number,"umbral_conciliacion_pct"?: number,"umbrales_salud"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"zona_horaria"?: string
+                    "alertas_ocultas"?: NonNullable<Json>,"created_at"?: string,"dia_inicio_mes"?: number,"imputacion_tc"?: string,"meta_ahorro_pct"?: number,"moneda"?: string,"recordatorios_email"?: boolean,"recordatorios_push"?: boolean,"seguridad_social"?: NonNullable<Json>,"tasa_usura_ea"?: number | null,"umbral_conciliacion_abs"?: number,"umbral_conciliacion_pct"?: number,"umbrales_salud"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"zona_horaria"?: string
                   }
                   Update: {
-                    "alertas_ocultas"?: NonNullable<Json>,"created_at"?: string,"dia_inicio_mes"?: number,"imputacion_tc"?: string,"meta_ahorro_pct"?: number,"moneda"?: string,"recordatorios_email"?: boolean,"seguridad_social"?: NonNullable<Json>,"tasa_usura_ea"?: number | null,"umbral_conciliacion_abs"?: number,"umbral_conciliacion_pct"?: number,"umbrales_salud"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"zona_horaria"?: string
+                    "alertas_ocultas"?: NonNullable<Json>,"created_at"?: string,"dia_inicio_mes"?: number,"imputacion_tc"?: string,"meta_ahorro_pct"?: number,"moneda"?: string,"recordatorios_email"?: boolean,"recordatorios_push"?: boolean,"seguridad_social"?: NonNullable<Json>,"tasa_usura_ea"?: number | null,"umbral_conciliacion_abs"?: number,"umbral_conciliacion_pct"?: number,"umbrales_salud"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"zona_horaria"?: string
                   }
                   Relationships: [
                     
@@ -1737,6 +1750,14 @@ isOneToOne: false
                            },
 "recalcular_tarjeta":
 { Args: { "p_tarjeta": string }; Returns: undefined
+                           },
+"recordatorios_push_hoy":
+{ Args: { "p_hoy": string }; Returns: {
+              "dispositivos": Json,"user_id": string,"vencen": number
+            }[]
+                           },
+"registrar_dispositivo_push":
+{ Args: { "p_auth": string,"p_endpoint": string,"p_nombre": string,"p_p256dh": string }; Returns: string
                            },
 "recordatorios_hoy":
 { Args: { "p_hoy": string }; Returns: {

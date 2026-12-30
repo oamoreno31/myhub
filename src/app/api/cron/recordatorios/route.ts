@@ -2,16 +2,42 @@ import { NextResponse } from "next/server";
 import { enviarCorreo } from "@/lib/correo";
 import { autorizarCron } from "@/lib/cron";
 import { hoyISO } from "@/lib/domain/obligaciones";
+import { avisoVencimientos, type DispositivoPush } from "@/lib/domain/push";
 import { armarCorreoRecordatorio, type ObligacionRecordatorio } from "@/lib/domain/recordatorios";
 import { serverEnv } from "@/lib/env.server";
+import { enviarPush, llavePublicaPush } from "@/lib/push";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
+/** Notificación a cada dispositivo activado. Los que ya no reciben avisos se borran. */
+async function enviarNotificaciones(hoy: string) {
+  if (!llavePublicaPush()) return { ok: true, resultado: "desactivadas (falta VAPID_PRIVATE_KEY)" };
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("recordatorios_push_hoy", { p_hoy: hoy });
+  if (error) return { ok: false, resultado: error.message };
+  const envios = (data ?? []).flatMap((fila) => {
+    const aviso = avisoVencimientos(fila.vencen);
+    return aviso
+      ? (fila.dispositivos as DispositivoPush[]).map((d) => ({ id: d.id, envio: enviarPush(d, aviso) }))
+      : [];
+  });
+  const resultados = await Promise.all(envios.map(async (e) => ({ id: e.id, r: await e.envio })));
+  const vencidos = resultados.filter((x) => !x.r.ok && x.r.vencido).map((x) => x.id);
+  if (vencidos.length > 0) await admin.from("suscripciones_push").delete().in("id", vencidos);
+  const fallas = resultados.flatMap((x) => (x.r.ok || x.r.vencido ? [] : [x.r.error]));
+  return {
+    ok: fallas.length === 0,
+    enviadas: resultados.filter((x) => x.r.ok).length,
+    vencidas: vencidos.length,
+    fallas,
+  };
+}
+
 /**
- * Todos los días a las 9 a. m. de Bogotá (Vercel Hobby lo lanza entre 9:00 y 9:59): un correo a cada
- * usuario que tenga alguna obligación sin pagar que venza HOY. Si no vence nada, no se envía nada.
+ * Todos los días a las 9 a. m. de Bogotá (Vercel Hobby lo lanza entre 9:00 y 9:59): un correo y una
+ * notificación a cada usuario que tenga alguna obligación sin pagar que venza HOY. Si no vence nada, no se envía nada.
  */
 export async function GET(request: Request) {
   if (!autorizarCron(request)) {
@@ -40,5 +66,7 @@ export async function GET(request: Request) {
       resultado: r.ok ? "enviado" : r.error,
     });
   }
-  return NextResponse.json({ ok, hoy, envios }, { status: ok ? 200 : 500 });
+  const notificaciones = await enviarNotificaciones(hoy);
+  ok &&= notificaciones.ok;
+  return NextResponse.json({ ok, hoy, envios, notificaciones }, { status: ok ? 200 : 500 });
 }

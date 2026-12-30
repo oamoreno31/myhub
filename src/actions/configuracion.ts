@@ -161,10 +161,7 @@ export async function guardarParametros(_prev: EstadoAccion, formData: FormData)
   if (!userId) return falla("Sesión requerida");
   const { error } = await supabase
     .from("parametros")
-    .update({
-      meta_ahorro_pct: parsed.data.meta_ahorro_pct / 100,
-      recordatorios_email: parsed.data.recordatorios_email,
-    })
+    .update({ meta_ahorro_pct: parsed.data.meta_ahorro_pct / 100 })
     .eq("user_id", userId);
   if (error) return falla(error);
   revalidar();

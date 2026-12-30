@@ -10,6 +10,8 @@ const serverSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   RESEND_API_URL: z.url().default("https://api.resend.com"),
   EMAIL_FROM: z.string().default("Plata Clara <onboarding@resend.dev>"),
+  /** Llave privada de las notificaciones push (VAPID). Sin ella no se ofrecen ni se envían. */
+  VAPID_PRIVATE_KEY: z.string().optional(),
   /** URL pública de la app para los enlaces del correo (en Vercel se deduce sola). */
   APP_URL: z.url().optional(),
 });
@@ -25,6 +27,7 @@ export function serverEnv(): ServerEnv {
     CRON_SECRET: process.env.CRON_SECRET,
     RESEND_API_KEY: process.env.RESEND_API_KEY || undefined,
     RESEND_API_URL: process.env.RESEND_API_URL || undefined,
+    VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY?.trim() || undefined,
     EMAIL_FROM: process.env.EMAIL_FROM || undefined,
     APP_URL:
       process.env.APP_URL ||

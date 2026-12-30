@@ -29,6 +29,7 @@ const DEFINER_PERMITIDAS: Record<"anon" | "authenticated", string[]> = {
     "es_superadmin",
     "exportar_respaldo",
     "generar_periodo",
+    "registrar_dispositivo_push",
     "restaurar_respaldo",
     "revocar_token_api",
   ],
@@ -111,6 +112,11 @@ async function sembrar(user: string) {
   await db.query("insert into bitacora (entidad, accion) values ('prueba', 'sembrar')");
   const token = (await uno<{ r: { token: string } }>("select crear_token_api('iPhone') as r")).r.token;
   await db.query("select atajo_contexto($1)", [token]);
+  await db.query("select registrar_dispositivo_push($1, $2, $3, 'iPhone')", [
+    `https://web.push.apple.com/${user}`,
+    "B".repeat(87),
+    "a".repeat(22),
+  ]);
 }
 
 const respaldoDe = async (user: string) => {
@@ -277,6 +283,7 @@ describe("Beto no alcanza los datos de Ana", () => {
       ["select generar_periodo_de_usuario($1, '2026-08-01')", [ANA]],
       ["select inicializar_usuario($1)", [ANA]],
       ["select * from recordatorios_hoy('2026-07-05')", []],
+      ["select * from recordatorios_push_hoy('2026-07-05')", []],
       ["select * from usuarios_activos()", []],
     ];
     for (const [sql, params] of rechazadas) {

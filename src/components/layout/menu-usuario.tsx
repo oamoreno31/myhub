@@ -4,6 +4,7 @@ import { DownloadIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide
 import { useTheme } from "next-themes";
 import { useState, useTransition } from "react";
 import { cerrarSesion } from "@/actions/auth";
+import { desuscribir } from "@/components/pwa/push";
 import { instalar, useInstalacion } from "@/components/pwa/instalacion";
 import { HojaInstalar } from "@/components/pwa/instalar-app";
 import {
@@ -64,7 +65,16 @@ export function MenuUsuario({ nombre, email }: { nombre: string; email: string }
           <DropdownMenuItem
             className="text-destructive"
             disabled={saliendo}
-            onSelect={() => startTransition(() => cerrarSesion())}
+            onSelect={() =>
+              startTransition(async () => {
+                // Si el navegador no responde, igual se cierra la sesión.
+                const endpoint = await Promise.race([
+                  desuscribir().catch(() => null),
+                  new Promise<null>((listo) => setTimeout(() => listo(null), 3000)),
+                ]);
+                await cerrarSesion(endpoint);
+              })
+            }
           >
             <LogOutIcon /> {saliendo ? "Cerrando…" : "Cerrar sesión"}
           </DropdownMenuItem>

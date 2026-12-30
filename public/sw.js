@@ -54,3 +54,37 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(req).catch(() => caches.match("/offline")));
   }
 });
+
+// Notificaciones: siempre se muestra algo (iOS retira el permiso si llega un aviso y no se muestra).
+self.addEventListener("push", (event) => {
+  let aviso = {};
+  try {
+    aviso = event.data?.json() ?? {};
+  } catch {}
+  event.waitUntil(
+    self.registration.showNotification(aviso.titulo || "Plata Clara", {
+      body: aviso.cuerpo || "Tienes un aviso nuevo.",
+      icon: "/icons/icon-192.png",
+      tag: aviso.etiqueta || "aviso",
+      lang: "es",
+      data: { url: aviso.url || "/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const destino = new URL(event.notification.data?.url || "/", self.location.origin);
+  if (destino.origin !== self.location.origin) return;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window" }).then(async (ventanas) => {
+      for (const v of ventanas) {
+        try {
+          await v.focus();
+          return await v.navigate(destino.href);
+        } catch {}
+      }
+      return self.clients.openWindow(destino.href);
+    }),
+  );
+});

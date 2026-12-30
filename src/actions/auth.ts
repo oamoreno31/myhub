@@ -107,8 +107,10 @@ export async function guardarContrasena(prev: EstadoContrasena, formData: FormDa
   redirect("/");
 }
 
-export async function cerrarSesion() {
+/** `endpointPush`: dispositivo que se apaga al salir, para que no reciba avisos de esta cuenta. */
+export async function cerrarSesion(endpointPush?: string | null) {
   const supabase = await createClient();
+  if (endpointPush) await supabase.from("suscripciones_push").delete().eq("endpoint", String(endpointPush));
   await supabase.auth.signOut();
   redirect("/login");
 }

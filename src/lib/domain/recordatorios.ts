@@ -57,14 +57,14 @@ export function armarCorreoRecordatorio(p: {
 <h1 style="font-size:22px;margin:6px 0 16px">${titulo}</h1>
 <table role="presentation" style="width:100%;border-collapse:collapse;font-size:15px">${filas}</table>
 ${boton}
-<p style="font-size:12px;color:#6f6c66;margin:16px 0 0">Te escribimos solo los días en que vence algo que no has pagado. Puedes desactivarlo en Configuración → Preferencias.</p>
+<p style="font-size:12px;color:#6f6c66;margin:16px 0 0">Te escribimos solo los días en que vence algo que no has pagado. Puedes desactivarlo en Configuración → Notificaciones.</p>
 </div></div></body></html>`;
 
   const texto = [
     `${titulo}.\n`,
     ...lista.map((o) => `- ${o.nombre}${o.tarjeta ? " (pago mínimo)" : ""}: ${monto(o)}`),
     p.urlApp ? `\nVer el mes: ${p.urlApp}/mes` : "",
-    "\nDesactiva estos correos en Configuración → Preferencias.",
+    "\nDesactiva estos correos en Configuración → Notificaciones.",
   ]
     .filter(Boolean)
     .join("\n");
