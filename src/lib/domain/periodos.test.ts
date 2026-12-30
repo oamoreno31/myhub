@@ -7,8 +7,35 @@ import {
   nombrePeriodo,
   periodoActual,
   periodoDeFechaISO,
+  periodoDeRuta,
   primerDiaDelPeriodo,
+  rutaConPeriodo,
 } from "./periodos";
+
+describe("mes en la dirección", () => {
+  it("lo reconoce en Mes y en los filtros de Movimientos", () => {
+    expect(periodoDeRuta("/mes/2026-12?bienvenida=1")).toBe("2026-12");
+    expect(periodoDeRuta("/movimientos?periodo=2026-11&tipo=gasto")).toBe("2026-11");
+    for (const r of [
+      "/",
+      "/mes",
+      "/mes/2026-13",
+      "/movimientos",
+      "/movimientos?periodo=2026-11&obligacion=x",
+      "/salud",
+    ])
+      expect(periodoDeRuta(r)).toBeNull();
+  });
+
+  it("cambia solo el mes y nunca sale de la app", () => {
+    expect(rutaConPeriodo("/mes/2026-12", "2027-01")).toBe("/mes/2027-01");
+    expect(rutaConPeriodo("/movimientos?periodo=2026-11&tipo=gasto", "2027-01")).toBe(
+      "/movimientos?periodo=2027-01&tipo=gasto",
+    );
+    expect(rutaConPeriodo("https://otro.example.com/mes/2026-12", "2027-01")).toBe("/mes/2027-01");
+    expect(rutaConPeriodo("/presupuesto", "2027-01")).toBeNull();
+  });
+});
 
 describe("periodos", () => {
   it("valida el formato YYYY-MM", () => {

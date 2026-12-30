@@ -31,7 +31,7 @@ function SheetContent({
         className={cn(
           "fixed z-50 flex flex-col gap-4 overflow-y-auto overscroll-contain bg-card p-5 shadow-xl transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:animate-in data-[state=open]:duration-300",
           side === "bottom" &&
-            "inset-x-0 bottom-0 max-h-[90dvh] rounded-t-3xl pb-[max(1.25rem,env(safe-area-inset-bottom))] data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom md:inset-x-auto md:left-1/2 md:w-full md:max-w-lg md:-translate-x-1/2",
+            "inset-x-0 bottom-[var(--tapado,0px)] max-h-[calc(var(--alto-visible,90dvh)-0.5rem)] rounded-t-3xl pb-[max(1.25rem,env(safe-area-inset-bottom))] data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom md:inset-x-auto md:left-1/2 md:w-full md:max-w-lg md:-translate-x-1/2",
           side === "right" &&
             "inset-y-0 right-0 h-full w-3/4 max-w-sm border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
           side === "left" &&

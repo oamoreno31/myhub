@@ -2,6 +2,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { ThemeProvider } from "next-themes";
+import { AjusteTeclado } from "@/components/layout/ajuste-teclado";
 import { RegistrarSW } from "@/components/pwa/registrar-sw";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -35,6 +36,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // Android: el teclado encoge la app en vez de taparla. En iPhone lo resuelve <AjusteTeclado />.
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f4f1ea" },
     { media: "(prefers-color-scheme: dark)", color: "#0f1714" },
@@ -49,6 +52,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
           <Toaster />
           <RegistrarSW />
+          <AjusteTeclado />
         </ThemeProvider>
       </body>
     </html>

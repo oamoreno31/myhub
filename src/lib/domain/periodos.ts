@@ -71,3 +71,21 @@ export function nombreCortoPeriodo(periodo: PeriodoId): string {
 export function compararPeriodos(a: PeriodoId, b: PeriodoId): number {
   return a.localeCompare(b);
 }
+
+/** Mes que muestra una ruta por sí misma (/mes/2026-12, /movimientos?periodo=2026-12); null si usa el selector. */
+export function periodoDeRuta(ruta: string): PeriodoId | null {
+  const url = new URL(ruta, "http://app");
+  const valor =
+    /^\/mes\/([^/]+)\/?$/.exec(url.pathname)?.[1] ??
+    (url.pathname === "/movimientos" && !url.searchParams.has("obligacion") ? url.searchParams.get("periodo") : null);
+  return esPeriodoValido(valor) ? valor : null;
+}
+
+/** La misma ruta en otro mes, o null si la pantalla no lleva el mes en su dirección. */
+export function rutaConPeriodo(ruta: string, periodo: PeriodoId): string | null {
+  if (!periodoDeRuta(ruta)) return null;
+  const url = new URL(ruta, "http://app");
+  if (url.pathname.startsWith("/mes/")) return `/mes/${periodo}`;
+  url.searchParams.set("periodo", periodo);
+  return `${url.pathname}${url.search}`;
+}

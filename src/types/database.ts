@@ -819,13 +819,13 @@ isOneToOne: false
                   ]
                 },"parametros": {
                   Row: {
-                    "created_at": string,"dia_inicio_mes": number,"imputacion_tc": string,"meta_ahorro_pct": number,"moneda": string,"recordatorios_email": boolean,"seguridad_social": NonNullable<Json>,"tasa_usura_ea": number | null,"umbral_conciliacion_abs": number,"umbral_conciliacion_pct": number,"umbrales_salud": NonNullable<Json>,"updated_at": string,"user_id": string,"zona_horaria": string
+                    "alertas_ocultas": NonNullable<Json>,"created_at": string,"dia_inicio_mes": number,"imputacion_tc": string,"meta_ahorro_pct": number,"moneda": string,"recordatorios_email": boolean,"seguridad_social": NonNullable<Json>,"tasa_usura_ea": number | null,"umbral_conciliacion_abs": number,"umbral_conciliacion_pct": number,"umbrales_salud": NonNullable<Json>,"updated_at": string,"user_id": string,"zona_horaria": string
                   }
                   Insert: {
-                    "created_at"?: string,"dia_inicio_mes"?: number,"imputacion_tc"?: string,"meta_ahorro_pct"?: number,"moneda"?: string,"recordatorios_email"?: boolean,"seguridad_social"?: NonNullable<Json>,"tasa_usura_ea"?: number | null,"umbral_conciliacion_abs"?: number,"umbral_conciliacion_pct"?: number,"umbrales_salud"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"zona_horaria"?: string
+                    "alertas_ocultas"?: NonNullable<Json>,"created_at"?: string,"dia_inicio_mes"?: number,"imputacion_tc"?: string,"meta_ahorro_pct"?: number,"moneda"?: string,"recordatorios_email"?: boolean,"seguridad_social"?: NonNullable<Json>,"tasa_usura_ea"?: number | null,"umbral_conciliacion_abs"?: number,"umbral_conciliacion_pct"?: number,"umbrales_salud"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"zona_horaria"?: string
                   }
                   Update: {
-                    "created_at"?: string,"dia_inicio_mes"?: number,"imputacion_tc"?: string,"meta_ahorro_pct"?: number,"moneda"?: string,"recordatorios_email"?: boolean,"seguridad_social"?: NonNullable<Json>,"tasa_usura_ea"?: number | null,"umbral_conciliacion_abs"?: number,"umbral_conciliacion_pct"?: number,"umbrales_salud"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"zona_horaria"?: string
+                    "alertas_ocultas"?: NonNullable<Json>,"created_at"?: string,"dia_inicio_mes"?: number,"imputacion_tc"?: string,"meta_ahorro_pct"?: number,"moneda"?: string,"recordatorios_email"?: boolean,"seguridad_social"?: NonNullable<Json>,"tasa_usura_ea"?: number | null,"umbral_conciliacion_abs"?: number,"umbral_conciliacion_pct"?: number,"umbrales_salud"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"zona_horaria"?: string
                   }
                   Relationships: [
                     

@@ -3,11 +3,11 @@ import { BarraInferior } from "@/components/layout/barra-inferior";
 import { BarraLateral } from "@/components/layout/barra-lateral";
 import { MenuUsuario } from "@/components/layout/menu-usuario";
 import { type PendienteRapido, RegistroRapido } from "@/components/layout/registro-rapido";
+import { CambioPeriodoProvider, ContenidoPeriodo } from "@/components/layout/cambio-periodo";
 import { SelectorPeriodo } from "@/components/layout/selector-periodo";
 import { PerfilProvider } from "@/components/perfil/contexto-perfil";
 import { asegurarPeriodo, obtenerCatalogos, obtenerObligacionesMes } from "@/lib/datos";
 import { estaPagada, hoyISO } from "@/lib/domain/obligaciones";
-import { nombrePeriodo } from "@/lib/domain/periodos";
 import { serverEnv } from "@/lib/env.server";
 import { obtenerPeriodoActual, obtenerPeriodoSeleccionado } from "@/lib/periodo-seleccionado";
 import { createClient } from "@/lib/supabase/server";
@@ -81,27 +81,27 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <PerfilProvider esSuperadmin={esSuperadmin}>
-      <div className="flex min-h-dvh">
-        <BarraLateral
-          esSuperadmin={esSuperadmin}
-          nombre={nombre}
-          periodo={`${nombrePeriodo(periodo)} · ${periodo === actual ? "mes en curso" : "consultando"}`}
-        />
+      <CambioPeriodoProvider seleccionado={periodo} actual={actual}>
+        <div className="flex min-h-dvh">
+          <BarraLateral esSuperadmin={esSuperadmin} nombre={nombre} />
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b bg-background/90 px-4 backdrop-blur sm:px-6 lg:h-19 lg:px-8">
-            <SelectorPeriodo periodo={periodo} actual={actual} />
-            <div className="flex items-center gap-3">
-              {registro("encabezado")}
-              <MenuUsuario nombre={nombre} email={email} />
-            </div>
-          </header>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b bg-background/90 px-4 backdrop-blur sm:px-6 lg:h-19 lg:px-8">
+              <SelectorPeriodo />
+              <div className="flex items-center gap-3">
+                {registro("encabezado")}
+                <MenuUsuario nombre={nombre} email={email} />
+              </div>
+            </header>
 
-          <main className="flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pb-12">{children}</main>
+            <main className="flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pb-12">
+              <ContenidoPeriodo>{children}</ContenidoPeriodo>
+            </main>
+          </div>
+
+          <BarraInferior esSuperadmin={esSuperadmin} registro={registro("flotante")} />
         </div>
-
-        <BarraInferior esSuperadmin={esSuperadmin} registro={registro("flotante")} />
-      </div>
+      </CambioPeriodoProvider>
     </PerfilProvider>
   );
 }

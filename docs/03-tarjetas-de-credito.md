@@ -157,7 +157,7 @@ minimo_estimado        = 700.000 + 48.500 = 748.500  ✔ coincide con el banco
 | Avance en efectivo | Tipo `avance`: suma capital, **no** es gasto de consumo (es plata que pasa a una cuenta); la comisión aparece como otros cargos. |
 | Compra en USD | Se registra USD × TRM estimada; la diferencia real cae en otros cargos del extracto (se etiqueta "posible diferencia cambiaria" si hay compras en USD en el periodo). |
 | Cambio de número de cuotas después | Edición de la compra → recalculo del calendario. |
-| Extracto no registrado a tiempo | La obligación del mes muestra "mínimo estimado" y alerta "registra tu extracto". |
+| Extracto no registrado a tiempo | La pantalla Mes lo muestra en "Otros pagos de tarjeta" con el "mínimo estimado" (cuotas de ese corte, sin intereses ni otros cargos) y la alerta "registra tu extracto". Es informativo: no suma a los totales, porque la obligación nace del extracto (`pagosTarjetaDelMes`). |
 | Diferencia negativa | Alerta de conciliación con acciones sugeridas. |
 | Tarjeta cancelada | Se inactiva; conserva histórico. |
 | Reversión de cuota de manejo | Queda reflejada como `otros_generados` menor (o negativo) en el siguiente corte. |
@@ -166,6 +166,7 @@ minimo_estimado        = 700.000 + 48.500 = 748.500  ✔ coincide con el banco
 
 - La **obligación del mes** "Pago Visa" se crea con la fecha límite; su monto esperado = pago total del extracto (meta) y muestra el mínimo como referencia. Queda *pagada* con pago total, *parcial* con mínimo u otro valor (con etiqueta del tipo).
   - **Implementado (F2):** el monto esperado es el **pago mínimo**; la obligación queda *pagada* ("Mínimo cubierto") al cubrirlo y la UI muestra "Pago total" cuando se paga el total. La nota de la obligación y el detalle en Mes muestran el total. Motivo: pagar el mínimo cumple la obligación con el banco (no hay mora) y el checklist no debe marcarlo como incumplido; que convenga pagar el total lo muestran la vista previa del pago y el costo financiero.
+  - **Mes al que pertenece:** el de la fecha límite de pago, no el del corte. Un extracto que corta en diciembre y vence en enero es obligación de enero; en diciembre se ve como aviso en "Otros pagos de tarjeta", con botón para pagarlo antes.
 - Las **compras** alimentan Análisis y Presupuesto por su categoría (vista consumo).
 - Los **otros cargos** alimentan el indicador de costo financiero y la categoría *Costos financieros TC*.
 - El **pago** alimenta la vista de caja y el saldo de la cuenta origen.

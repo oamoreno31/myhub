@@ -404,6 +404,91 @@ export function extractoPendiente(
   return extractos.some((e) => e.fecha_corte.slice(0, 7) === periodo) ? null : corte;
 }
 
+export type SituacionPagoTC = "vence_despues" | "falta_extracto" | "corte_pendiente";
+
+export type PagoTarjetaDelMes = {
+  tarjeta_id: string;
+  nombre: string;
+  corte: string;
+  /** Fecha del extracto; si aún no se registra, la calculada con el día de pago. */
+  limite: string;
+  situacion: SituacionPagoTC;
+  /** Mínimo del banco, o las cuotas de ese corte (sin intereses ni otros cargos) si falta el extracto. */
+  minimo: number;
+  total: number | null;
+  pagado: number;
+};
+
+/**
+ * Pagos de tarjeta que tocan un mes pero no están en sus obligaciones (doc 03 §7 y §8):
+ *  - `vence_despues`: el extracto cortó este mes y vence en otro (allá está su obligación);
+ *  - `falta_extracto`: ya pasó el corte y no se ha registrado, así que la obligación no existe;
+ *  - `corte_pendiente`: el pago vence este mes, pero su corte aún no llega.
+ * Son informativos: no suman a los totales del mes.
+ */
+export function pagosTarjetaDelMes(
+  periodo: string,
+  hoy: string,
+  tarjetas: {
+    id: string;
+    nombre: string;
+    activa: boolean;
+    dia_corte: number;
+    dia_limite_pago: number;
+    deuda_total: number;
+    primera_actividad: string | null;
+    ultimo_corte: string | null;
+  }[],
+  extractos: (Pick<ExtractoTC, "fecha_corte" | "fecha_limite_pago" | "pago_total_banco" | "pago_minimo_banco"> & {
+    tarjeta_id: string;
+    pagado: Monto;
+  })[],
+  cuotas: { tarjeta_id: string; corte: string; valor: Monto }[],
+): PagoTarjetaDelMes[] {
+  const salida: PagoTarjetaDelMes[] = [];
+  for (const t of tarjetas) {
+    if (!t.activa) continue;
+    for (const mes of [desplazarPeriodo(periodo, -1), periodo]) {
+      const extracto = extractos.find((e) => e.tarjeta_id === t.id && e.fecha_corte.slice(0, 7) === mes);
+      if (extracto) {
+        if (mes === periodo && extracto.fecha_limite_pago.slice(0, 7) > periodo)
+          salida.push({
+            tarjeta_id: t.id,
+            nombre: t.nombre,
+            corte: extracto.fecha_corte,
+            limite: extracto.fecha_limite_pago,
+            situacion: "vence_despues",
+            minimo: Number(extracto.pago_minimo_banco),
+            total: Number(extracto.pago_total_banco),
+            pagado: Number(extracto.pagado),
+          });
+        continue;
+      }
+      const corte = fechaEnMes(mes, t.dia_corte);
+      const limite = fechaLimiteDeCorte(corte, t.dia_limite_pago);
+      const paso = corte <= hoy;
+      const tocaElMes = limite.slice(0, 7) === periodo || (paso && mes === periodo);
+      // Solo el último corte puede estar pendiente (igual que `extractoPendiente`).
+      const superado = corte < ultimoCorte(hoy, t.dia_corte) || (t.ultimo_corte !== null && t.ultimo_corte > corte);
+      if (!tocaElMes || superado || t.deuda_total <= 0 || !t.primera_actividad || t.primera_actividad > corte) continue;
+      const centavos = cuotas
+        .filter((c) => c.tarjeta_id === t.id && c.corte === corte)
+        .reduce((a, c) => a + aCentavos(c.valor), 0);
+      salida.push({
+        tarjeta_id: t.id,
+        nombre: t.nombre,
+        corte,
+        limite,
+        situacion: paso ? "falta_extracto" : "corte_pendiente",
+        minimo: Math.min(Math.max(centavos, 0), aCentavos(t.deuda_total)) / 100,
+        total: null,
+        pagado: 0,
+      });
+    }
+  }
+  return salida.sort((a, b) => a.limite.localeCompare(b.limite) || a.nombre.localeCompare(b.nombre, "es"));
+}
+
 /** Nivel de uso del cupo: sano < 30 %, atención hasta 60 %, alto por encima (alerta en Inicio). */
 export type NivelUtilizacion = "sano" | "atencion" | "alto";
 export const UMBRAL_UTILIZACION_ALERTA = 0.6;

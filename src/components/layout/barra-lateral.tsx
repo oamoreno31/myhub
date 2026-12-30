@@ -3,19 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/marca/logo";
+import { nombrePeriodo } from "@/lib/domain/periodos";
 import { estaActivo, navegacionPara } from "@/lib/navegacion";
 import { cn } from "@/lib/utils";
+import { useCambioPeriodo } from "./cambio-periodo";
 
-export function BarraLateral({
-  nombre,
-  periodo,
-  esSuperadmin,
-}: {
-  nombre: string;
-  periodo: string;
-  esSuperadmin: boolean;
-}) {
+export function BarraLateral({ nombre, esSuperadmin }: { nombre: string; esSuperadmin: boolean }) {
   const pathname = usePathname();
+  const { periodo, actual } = useCambioPeriodo();
 
   return (
     <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-1 bg-sidebar px-4 py-6 text-sidebar-foreground lg:flex">
@@ -52,7 +47,9 @@ export function BarraLateral({
 
       <div className="mt-auto flex flex-col gap-1 rounded-xl bg-white/5 px-3 py-3">
         <span className="text-sm font-bold text-white">{nombre}</span>
-        <span className="text-xs text-sidebar-muted">{periodo}</span>
+        <span className="text-xs text-sidebar-muted">
+          {nombrePeriodo(periodo)} · {periodo === actual ? "mes en curso" : "consultando"}
+        </span>
       </div>
     </aside>
   );

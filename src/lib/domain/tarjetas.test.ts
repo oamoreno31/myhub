@@ -17,6 +17,7 @@ import {
   proximoCorte,
   simularExtracto,
   simularPago,
+  pagosTarjetaDelMes,
   tasaMensual,
   ultimoCorte,
 } from "./tarjetas";
@@ -268,5 +269,96 @@ describe("vistas previas y utilidades", () => {
 
   it("convierte tasa efectiva anual a mensual", () => {
     expect(tasaMensual(0.2682)).toBeCloseTo(0.02, 3);
+  });
+});
+
+describe("pagosTarjetaDelMes", () => {
+  const visa = {
+    id: "v",
+    nombre: "Visa",
+    activa: true,
+    dia_corte: 15,
+    dia_limite_pago: 5,
+    deuda_total: 900000,
+    primera_actividad: "2026-10-01",
+    ultimo_corte: null as string | null,
+  };
+  const extracto = {
+    tarjeta_id: "v",
+    fecha_corte: "2026-12-15",
+    fecha_limite_pago: "2027-01-05",
+    pago_total_banco: "900000.50",
+    pago_minimo_banco: "120000.25",
+    pagado: 0,
+  };
+  const conExtracto = { ...visa, ultimo_corte: "2026-12-15" };
+  const cuotas = [
+    { tarjeta_id: "v", corte: "2026-12-15", valor: "100000.10" },
+    { tarjeta_id: "v", corte: "2026-12-15", valor: "50000.20" },
+    { tarjeta_id: "v", corte: "2027-01-15", valor: 70000 },
+    { tarjeta_id: "otra", corte: "2026-12-15", valor: 1 },
+  ];
+
+  it("extracto que cortó este mes y vence en el siguiente: se avisa aquí; allá ya es obligación", () => {
+    expect(pagosTarjetaDelMes("2026-12", "2026-12-30", [conExtracto], [extracto], cuotas)).toEqual([
+      {
+        tarjeta_id: "v",
+        nombre: "Visa",
+        corte: "2026-12-15",
+        limite: "2027-01-05",
+        situacion: "vence_despues",
+        minimo: 120000.25,
+        total: 900000.5,
+        pagado: 0,
+      },
+    ]);
+    expect(pagosTarjetaDelMes("2027-01", "2027-01-02", [conExtracto], [extracto], cuotas)).toEqual([]);
+  });
+
+  it("extracto que corta y vence en el mismo mes ya es obligación de ese mes", () => {
+    const mismoMes = { ...extracto, fecha_limite_pago: "2026-12-30" };
+    expect(
+      pagosTarjetaDelMes("2026-12", "2026-12-20", [{ ...conExtracto, dia_limite_pago: 30 }], [mismoMes], []),
+    ).toEqual([]);
+  });
+
+  it("sin extracto registrado: mínimo estimado con las cuotas del corte, en ambos meses", () => {
+    for (const mes of ["2026-12", "2027-01"])
+      expect(
+        pagosTarjetaDelMes(mes, "2026-12-30", [{ ...visa, ultimo_corte: "2026-11-15" }], [], cuotas),
+      ).toMatchObject([
+        { situacion: "falta_extracto", corte: "2026-12-15", limite: "2027-01-05", minimo: 150000.3, total: null },
+      ]);
+  });
+
+  it("si el corte aún no llega, el mes del pago lo anuncia como pendiente", () => {
+    const r = pagosTarjetaDelMes("2027-02", "2026-12-30", [conExtracto], [extracto], cuotas);
+    expect(r).toMatchObject([
+      { situacion: "corte_pendiente", corte: "2027-01-15", limite: "2027-02-05", minimo: 70000 },
+    ]);
+  });
+
+  it("el estimado no supera la deuda y las devoluciones no lo vuelven negativo", () => {
+    const [a] = pagosTarjetaDelMes("2026-12", "2026-12-30", [{ ...visa, deuda_total: 80000 }], [], cuotas);
+    expect(a.minimo).toBe(80000);
+    const [b] = pagosTarjetaDelMes(
+      "2026-12",
+      "2026-12-30",
+      [visa],
+      [],
+      [{ tarjeta_id: "v", corte: "2026-12-15", valor: -5000 }],
+    );
+    expect(b.minimo).toBe(0);
+  });
+
+  it("no avisa de tarjetas inactivas, sin deuda, sin uso antes del corte ni de cortes ya superados", () => {
+    const casos = [
+      { ...visa, activa: false },
+      { ...visa, deuda_total: 0 },
+      { ...visa, primera_actividad: null },
+      { ...visa, primera_actividad: "2026-12-20" },
+      { ...visa, ultimo_corte: "2027-01-15" },
+    ];
+    expect(pagosTarjetaDelMes("2026-12", "2027-01-20", casos, [], cuotas)).toEqual([]);
   });
 });

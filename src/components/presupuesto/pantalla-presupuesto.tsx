@@ -345,7 +345,7 @@ export function PantallaPresupuesto({
 
       {propuesta ? (
         <AlertDialog open={verPropuesta} onOpenChange={setVerPropuesta}>
-          <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
+          <AlertDialogContent>
             <AlertDialogTitle>Propuesta 50/30/20</AlertDialogTitle>
             <AlertDialogDescription>
               Parte de tu gasto promedio de los últimos 3 meses y de tu ingreso promedio de{" "}

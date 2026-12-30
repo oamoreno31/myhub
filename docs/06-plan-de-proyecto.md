@@ -118,6 +118,7 @@ Supuesto de dedicación: ~12 h/semana (en paralelo con Devtopia). Ajustable.
 - [ ] **F7.0** Correo: dominio `plataclara.devtopiaws.com` verificado en Resend (plan gratis, DNS en Hostinger) y SMTP de Supabase funcionando; faltan los textos legales (Turnstile ya no aplica)
 - [x] **F7.2** Usuarios administrados por el superadmin (reemplaza el registro público y la aprobación de solicitudes): `/admin/usuarios` con alta, lista, estado, correo de recuperación, bloqueo y desbloqueo; página `/cuenta/contrasena`; `ALLOWED_EMAILS` reemplazado por el estado del perfil. Migración `20261224000100_usuarios_admin.sql` (tope de usuarios en la base, `admin_completar_alta`, acciones nuevas en la bitácora). **Aplicada en producción el 23-dic-2026**
 - [x] **F7.2.1** Ajustes tras el primer uso con varios usuarios: Devtopia (pestaña, casillas, textos, exportación y categoría) solo para el superadmin; correo a las 9 a. m. únicamente si algo vence ese día (`/api/cron/recordatorios`); montos con centavos (coma o punto) en todos los campos; secciones que no caben en el celular pasan a un menú desplegable (`components/ui/pestanas.tsx`) y las tablas anchas avisan que se deslizan; botón *Instalar app* (Android) y pasos para iPhone. Migración `20261226000100_ajustes_usuarios.sql` **aplicada en producción el 26-dic-2026**
+- [ ] **F7.2.2** Correcciones de uso: "Otros pagos de tarjeta" en Mes e Inicio (vencen otro mes o falta el extracto); el selector cambia también la dirección (`/mes/…`, `/movimientos?periodo=…`) y muestra "cargando" en vez de los datos del mes anterior; alertas de Inicio que se ocultan y se recuperan; la app se ajusta al teclado del celular. Migración `20261230000100_alertas_ocultas.sql`. Hecho y probado; **falta aplicar la migración y publicar**
 - [ ] **F7.3** Cuenta propia (`/configuracion/cuenta`, eliminar cuenta), MFA del superadmin, textos legales
 - Historial de migraciones corregido (las dos de F8 se habían aplicado a mano): `pnpm db:push` vuelve a ser seguro. Aplicar siempre las migraciones **antes** de desplegar el código que las usa.
 
@@ -156,7 +157,7 @@ Supuesto de dedicación: ~12 h/semana (en paralelo con Devtopia). Ajustable.
 - Importar extractos/movimientos desde CSV del banco con mapeo de columnas.
 - OCR de facturas de servicios (monto y fecha de vencimiento).
 - Open Finance cuando los bancos lo habiliten.
-- Modo compartido (pareja/familia) con gastos compartidos.
+- Modo compartido (pareja/familia) con gastos compartidos. → diseño en docs/09 (F9), junto con push, pago mínimo alterno y tarjetas en dólares.
 - Reporte anual para declaración de renta.
 - Asistente con IA: "¿en qué puedo recortar este mes?" sobre los datos propios.
 - ~~Widgets/atajos del celular para registrar gasto.~~ → F8 (docs/08).

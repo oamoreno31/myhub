@@ -1,23 +1,14 @@
-import {
-  AlertTriangleIcon,
-  ArrowRightIcon,
-  CreditCardIcon,
-  HandCoinsIcon,
-  InboxIcon,
-  LandmarkIcon,
-  LockIcon,
-  PiggyBankIcon,
-  SparklesIcon,
-  WalletIcon,
-} from "lucide-react";
+import { ArrowRightIcon, CreditCardIcon, LandmarkIcon, LockIcon, SparklesIcon, WalletIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AlertasInicio } from "@/components/inicio/alertas";
 import { EncabezadoPagina } from "@/components/layout/encabezado-pagina";
 import { AvisoInstalar } from "@/components/pwa/instalar-app";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { asegurarPeriodo, necesitaBienvenida, obtenerCatalogos, obtenerObligacionesMes } from "@/lib/datos";
+import { type AlertaInicio, leerOcultas } from "@/lib/domain/alertas";
 import { formatearCOP } from "@/lib/domain/dinero";
 import {
   agruparObligaciones,
@@ -34,7 +25,7 @@ import { obtenerPeriodoActual, obtenerPeriodoSeleccionado } from "@/lib/periodo-
 import { extractoPendiente, UMBRAL_UTILIZACION_ALERTA } from "@/lib/domain/tarjetas";
 import { contarPorRevisar } from "@/lib/atajos-datos";
 import { createClient } from "@/lib/supabase/server";
-import { obtenerTarjetas } from "@/lib/tarjetas";
+import { obtenerPagosTarjetaMes, obtenerTarjetas } from "@/lib/tarjetas";
 import { obtenerDeudas, obtenerPrestamos, obtenerReembolsos } from "@/lib/deudas";
 import { estadoPrestamo } from "@/lib/domain/deudas";
 import { obtenerCategoriasGasto, obtenerConsumo, obtenerPatrimonio, obtenerPresupuesto } from "@/lib/analisis";
@@ -44,6 +35,9 @@ import { obtenerCargosTarjetasMes, obtenerInsumos, obtenerMetas, obtenerParametr
 import { TONOS_LECTURA } from "@/components/salud/piezas-salud";
 
 import { cn } from "@/lib/utils";
+
+const ALERTA_TC = { tono: "atencion", icono: "tarjeta", accion: "Ver" } as const;
+const ALERTA_DEUDA = { tono: "atencion", icono: "deuda", accion: "Ver" } as const;
 
 export const metadata: Metadata = { title: "Inicio" };
 
@@ -79,6 +73,8 @@ export default async function InicioPage() {
     cargosTC,
     metas,
     porRevisar,
+    preferencias,
+    pagosTarjeta,
   ] = await Promise.all([
     necesitaBienvenida(),
     obtenerObligacionesMes(fila.id),
@@ -118,6 +114,8 @@ export default async function InicioPage() {
     obtenerCargosTarjetasMes(fila.id),
     obtenerMetas(),
     contarPorRevisar(),
+    supabase.from("parametros").select("alertas_ocultas").maybeSingle(),
+    obtenerPagosTarjetaMes(periodo, hoy),
   ]);
 
   const r = resumen.data;
@@ -149,37 +147,38 @@ export default async function InicioPage() {
 
   // Alertas de tarjetas (doc 03 §7): extracto sin registrar, conciliación, pago bajo el mínimo, uso alto.
   const activas = tarjetas.filter((t) => t.activa);
-  const alertasTC: { id: string; texto: string; href: string; grave: boolean }[] = [];
+  const alertasTC: AlertaInicio[] = [];
   for (const t of activas) {
     const u = t.ultimo_extracto;
     const falta = extractoPendiente(hoy, t.dia_corte, u ? [{ fecha_corte: u.fecha_corte }] : [], t.primera_actividad);
     if (falta)
       alertasTC.push({
-        id: `${t.id}-ext`,
+        clave: `ext:${t.id}:${falta}`,
         texto: `${t.nombre}: registra el extracto del corte ${falta.slice(8)}/${falta.slice(5, 7)}.`,
         href: `/tarjetas/${t.id}?registrar=extracto`,
-        grave: false,
+        ...ALERTA_TC,
       });
     if (u && u.fecha_limite_pago < hoy && u.pagado < u.pago_minimo - 1000)
       alertasTC.push({
-        id: `${t.id}-min`,
+        clave: `min:${t.id}:${u.fecha_corte}`,
         texto: `${t.nombre}: ${u.pagado > 0 ? "el pago quedó por debajo del mínimo" : "no se registró pago"} del extracto que venció el ${u.fecha_limite_pago.slice(8)}/${u.fecha_limite_pago.slice(5, 7)}.`,
         href: `/tarjetas/${t.id}?pagar=1`,
-        grave: true,
+        ...ALERTA_TC,
+        tono: "grave",
       });
     if (u?.alerta)
       alertasTC.push({
-        id: `${t.id}-conc`,
+        clave: `conc:${t.id}:${u.fecha_corte}`,
         texto: `${t.nombre}: el último extracto no cuadra con lo registrado. Revísalo.`,
         href: `/tarjetas/${t.id}?tab=extractos`,
-        grave: false,
+        ...ALERTA_TC,
       });
     if (t.utilizacion > UMBRAL_UTILIZACION_ALERTA)
       alertasTC.push({
-        id: `${t.id}-uso`,
+        clave: `uso:${t.id}:${actual}`,
         texto: `${t.nombre}: usas el ${Math.round(t.utilizacion * 100)} % del cupo.`,
         href: `/tarjetas/${t.id}`,
-        grave: false,
+        ...ALERTA_TC,
       });
   }
 
@@ -191,23 +190,23 @@ export default async function InicioPage() {
   const totalDevtopia = reembolsos.pendientes.reduce((a, p) => a + p.monto, 0);
   // Misma fórmula que Histórico y la foto del cierre (vista v_patrimonio, docs/02 §3).
   const patrimonio = patrimonioVista.patrimonio;
-  const alertasDeudas: { id: string; texto: string; href: string; grave: boolean }[] = [];
+  const alertasDeudas: AlertaInicio[] = [];
   for (const p of porCobrar) {
     if (estadoPrestamo(p, hoy) === "vencido")
       alertasDeudas.push({
-        id: `pr-${p.id}`,
+        clave: `pr:${p.id}:${p.fecha_esperada}`,
         texto: `${p.deudor} quedó de pagarte el ${p.fecha_esperada!.slice(8)}/${p.fecha_esperada!.slice(5, 7)}: te debe ${formatearCOP(p.saldo)}.`,
         href: `/deudas?prestamo=${p.id}`,
-        grave: false,
+        ...ALERTA_DEUDA,
       });
   }
   const masAntiguo = reembolsos.pendientes[0]?.fecha;
   if (masAntiguo && diasEntre(masAntiguo, hoy) > 30)
     alertasDeudas.push({
-      id: "devtopia",
+      clave: `devtopia:${actual}`,
       texto: `Devtopia te debe ${formatearCOP(totalDevtopia)} (lo más antiguo es de hace ${diasEntre(masAntiguo, hoy)} días).`,
       href: "/deudas?tab=devtopia",
-      grave: false,
+      ...ALERTA_DEUDA,
     });
 
   // Presupuesto (F4): líneas al 80 % o más del tope, comparadas con el consumo sin reembolsables.
@@ -226,6 +225,66 @@ export default async function InicioPage() {
         })
         .filter((l) => l.estado === "atencion" || l.estado === "excedido")
         .sort((a, b) => b.pct - a.pct);
+
+  const nombreLinea = (id: string) => nombreCategoria.get(id) ?? "Categoría";
+  const alertas: AlertaInicio[] = [];
+  if (porRevisar > 0)
+    alertas.push({
+      clave: `revisar:${porRevisar}`,
+      texto:
+        porRevisar === 1
+          ? "1 registro del iPhone espera revisión."
+          : `${porRevisar} registros del iPhone esperan revisión.`,
+      href: "/movimientos?revisar=1",
+      tono: "atencion",
+      icono: "revisar",
+      accion: "Revisar",
+    });
+  if (res.vencidas > 0 && !cerrado)
+    alertas.push({
+      // Con la fecha de la última vencida: si se vence otra, la alerta vuelve a aparecer.
+      clave: `vencidas:${periodo}:${grupos.vencidas.at(-1)?.fecha_vencimiento}`,
+      texto: `Tienes ${res.vencidas} ${res.vencidas > 1 ? "obligaciones vencidas" : "obligación vencida"}.`,
+      href: `/mes/${periodo}`,
+      tono: "grave",
+      icono: "vencida",
+      accion: "Ver",
+    });
+  alertas.push(...alertasTC);
+  for (const a of alertasPresupuesto.slice(0, 3))
+    alertas.push({
+      clave: `pp:${a.categoria_id}:${periodo}:${a.estado}`,
+      texto:
+        a.estado === "excedido"
+          ? `${nombreLinea(a.categoria_id)}: te pasaste del presupuesto por ${formatearCOP(a.gastado - a.monto)} (${Math.round(a.pct * 100)} %).`
+          : `${nombreLinea(a.categoria_id)}: llevas el ${Math.round(a.pct * 100)} % del presupuesto (${formatearCOP(a.gastado)} de ${formatearCOP(a.monto)}).`,
+      href: "/presupuesto",
+      tono: a.estado === "excedido" ? "grave" : "atencion",
+      icono: "presupuesto",
+      accion: "Ver",
+    });
+  if (alertasPresupuesto.length > 3)
+    alertas.push({
+      clave: `pp-mas:${periodo}:${alertasPresupuesto.length}`,
+      texto: `Y ${alertasPresupuesto.length - 3} ${alertasPresupuesto.length === 4 ? "categoría" : "categorías"} más cerca o por encima del presupuesto.`,
+      href: "/presupuesto",
+      tono: "atencion",
+      icono: "presupuesto",
+      accion: "Ver",
+    });
+  alertas.push(...alertasDeudas);
+  for (const m of mesesSinCerrar)
+    alertas.push({
+      clave: `cierre:${m}`,
+      texto: `${nombrePeriodo(m)} sigue abierto. Ciérralo para guardar su foto y pasar pendientes.`,
+      href: `/mes/${m}`,
+      tono: "atencion",
+      icono: "cierre",
+      accion: "Cerrar",
+    });
+
+  // Tarjetas cuyo extracto cortó este mes y se paga en otro: no están en "Por pagar" de este mes.
+  const tarjetasDespues = pagosTarjeta.filter((p) => p.situacion === "vence_despues" && p.pagado < p.minimo);
 
   // Salud financiera (F5): score del mes y la acción de mayor impacto.
   const indicadoresSalud = saludMes.insumos ? calcularIndicadores(saludMes.insumos, paramsSalud.umbrales) : [];
@@ -278,104 +337,13 @@ export default async function InicioPage() {
         </Card>
       ) : null}
 
-      {porRevisar > 0 ||
-      mesesSinCerrar.length > 0 ||
-      res.vencidas > 0 ||
-      cerrado ||
-      alertasTC.length + alertasDeudas.length + alertasPresupuesto.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          {cerrado ? (
-            <p className="flex items-center gap-2 rounded-xl bg-info-soft px-4 py-3 text-sm font-semibold text-info">
-              <LockIcon className="size-4 shrink-0" aria-hidden="true" /> {nombrePeriodo(periodo)} está cerrado (solo
-              lectura).
-            </p>
-          ) : null}
-          {porRevisar > 0 ? (
-            <Link
-              href="/movimientos?revisar=1"
-              className="flex items-center gap-2 rounded-xl bg-warning-soft px-4 py-3 text-sm font-semibold text-warning hover:underline"
-            >
-              <InboxIcon className="size-4 shrink-0" aria-hidden="true" />
-              {porRevisar === 1
-                ? "1 registro del iPhone espera revisión."
-                : `${porRevisar} registros del iPhone esperan revisión.`}
-              <span className="ml-auto">Revisar →</span>
-            </Link>
-          ) : null}
-          {res.vencidas > 0 && !cerrado ? (
-            <Link
-              href={`/mes/${periodo}`}
-              className="flex items-center gap-2 rounded-xl bg-destructive-soft px-4 py-3 text-sm font-semibold text-destructive hover:underline"
-            >
-              <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
-              Tienes {res.vencidas} obligación{res.vencidas > 1 ? "es" : ""} vencida{res.vencidas > 1 ? "s" : ""}.
-              <span className="ml-auto">Ver →</span>
-            </Link>
-          ) : null}
-          {alertasTC.map((a) => (
-            <Link
-              key={a.id}
-              href={a.href}
-              className={cn(
-                "flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold hover:underline",
-                a.grave ? "bg-destructive-soft text-destructive" : "bg-warning-soft text-warning",
-              )}
-            >
-              <CreditCardIcon className="size-4 shrink-0" aria-hidden="true" />
-              {a.texto}
-              <span className="ml-auto">Ver →</span>
-            </Link>
-          ))}
-          {alertasPresupuesto.slice(0, 3).map((a) => (
-            <Link
-              key={`pp-${a.categoria_id}`}
-              href="/presupuesto"
-              className={cn(
-                "flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold hover:underline",
-                a.estado === "excedido" ? "bg-destructive-soft text-destructive" : "bg-warning-soft text-warning",
-              )}
-            >
-              <PiggyBankIcon className="size-4 shrink-0" aria-hidden="true" />
-              {a.estado === "excedido"
-                ? `${nombreCategoria.get(a.categoria_id) ?? "Categoría"}: te pasaste del presupuesto por ${formatearCOP(a.gastado - a.monto)} (${Math.round(a.pct * 100)} %).`
-                : `${nombreCategoria.get(a.categoria_id) ?? "Categoría"}: llevas el ${Math.round(a.pct * 100)} % del presupuesto (${formatearCOP(a.gastado)} de ${formatearCOP(a.monto)}).`}
-              <span className="ml-auto">Ver →</span>
-            </Link>
-          ))}
-          {alertasPresupuesto.length > 3 ? (
-            <Link
-              href="/presupuesto"
-              className="flex items-center gap-2 rounded-xl bg-warning-soft px-4 py-3 text-sm font-semibold text-warning hover:underline"
-            >
-              <PiggyBankIcon className="size-4 shrink-0" aria-hidden="true" />Y {alertasPresupuesto.length - 3}{" "}
-              categorías más cerca o por encima del presupuesto.
-              <span className="ml-auto">Ver →</span>
-            </Link>
-          ) : null}
-          {alertasDeudas.map((a) => (
-            <Link
-              key={a.id}
-              href={a.href}
-              className="flex items-center gap-2 rounded-xl bg-warning-soft px-4 py-3 text-sm font-semibold text-warning hover:underline"
-            >
-              <HandCoinsIcon className="size-4 shrink-0" aria-hidden="true" />
-              {a.texto}
-              <span className="ml-auto">Ver →</span>
-            </Link>
-          ))}
-          {mesesSinCerrar.map((m) => (
-            <Link
-              key={m}
-              href={`/mes/${m}`}
-              className="flex items-center gap-2 rounded-xl bg-warning-soft px-4 py-3 text-sm font-semibold text-warning hover:underline"
-            >
-              <LockIcon className="size-4 shrink-0" aria-hidden="true" />
-              {nombrePeriodo(m)} sigue abierto. Ciérralo para guardar su foto y pasar pendientes.
-              <span className="ml-auto">Cerrar →</span>
-            </Link>
-          ))}
-        </div>
+      {cerrado ? (
+        <p className="flex items-center gap-2 rounded-xl bg-info-soft px-4 py-3 text-sm font-semibold text-info">
+          <LockIcon className="size-4 shrink-0" aria-hidden="true" /> {nombrePeriodo(periodo)} está cerrado (solo
+          lectura).
+        </p>
       ) : null}
+      <AlertasInicio alertas={alertas} ocultas={leerOcultas(preferencias.data?.alertas_ocultas)} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card className="gap-1 p-4 sm:p-5">
@@ -479,6 +447,18 @@ export default async function InicioPage() {
               })}
             </ul>
           )}
+          {tarjetasDespues.length > 0 ? (
+            <Link
+              href={`/mes/${periodo}#tarjetas`}
+              className="flex items-center gap-2 rounded-xl bg-muted/60 px-4 py-3 text-sm font-semibold hover:underline"
+            >
+              <CreditCardIcon className="size-4 shrink-0" aria-hidden="true" />
+              {tarjetasDespues.length === 1
+                ? "1 pago de tarjeta vence el próximo mes."
+                : `${tarjetasDespues.length} pagos de tarjeta vencen el próximo mes.`}
+              <span className="ml-auto whitespace-nowrap text-primary">Ver →</span>
+            </Link>
+          ) : null}
           {porRecibir.length > 0 ? (
             <div className="flex flex-col gap-1 rounded-xl bg-muted/60 px-4 py-3 text-sm">
               {porRecibir.map((o) => (

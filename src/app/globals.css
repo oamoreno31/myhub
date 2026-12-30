@@ -180,3 +180,9 @@
     cursor: pointer;
   }
 }
+
+/* Con el teclado del celular abierto, la barra inferior no debe quitar espacio (ver AjusteTeclado).
+   Fuera de @layer para que gane sobre las utilidades de Tailwind. */
+html[data-teclado="abierto"] .barra-inferior {
+  display: none;
+}

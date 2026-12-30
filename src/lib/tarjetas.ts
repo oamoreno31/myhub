@@ -1,6 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import type { CompraTC, EstadoExtracto, ExtractoTC, PagoTC, TipoCompra, TipoPago } from "@/lib/domain/tarjetas";
+import { pagosTarjetaDelMes } from "@/lib/domain/tarjetas";
+import { desplazarPeriodo, type PeriodoId, primerDiaDelPeriodo } from "@/lib/domain/periodos";
 import { createClient } from "@/lib/supabase/server";
 import type { Vista } from "@/types/db";
 
@@ -59,6 +61,31 @@ export const obtenerTarjetas = cache(async () => {
     .order("nombre");
   if (error) throw new Error(error.message);
   return (data ?? []).map(normalizarTarjeta);
+});
+
+/** Pagos de tarjeta que tocan el mes y no están entre sus obligaciones (doc 03 §7 y §8). */
+export const obtenerPagosTarjetaMes = cache(async (periodo: PeriodoId, hoy: string) => {
+  const supabase = await createClient();
+  const desde = primerDiaDelPeriodo(desplazarPeriodo(periodo, -1));
+  const hasta = primerDiaDelPeriodo(desplazarPeriodo(periodo, 1));
+  const [tarjetas, extractos, cuotas] = await Promise.all([
+    obtenerTarjetas(),
+    supabase
+      .from("extractos_tc")
+      .select("tarjeta_id, fecha_corte, fecha_limite_pago, pago_total_banco, pago_minimo_banco, pagado")
+      .gte("fecha_corte", desde)
+      .lt("fecha_corte", hasta),
+    supabase.from("v_cuotas_tc").select("tarjeta_id, corte, valor").gte("corte", desde).lt("corte", hasta),
+  ]);
+  if (extractos.error) throw new Error(extractos.error.message);
+  if (cuotas.error) throw new Error(cuotas.error.message);
+  return pagosTarjetaDelMes(
+    periodo,
+    hoy,
+    tarjetas.map((t) => ({ ...t, ultimo_corte: t.ultimo_extracto?.fecha_corte ?? null })),
+    (extractos.data ?? []).map((e) => ({ ...e, pagado: e.pagado ?? 0 })),
+    (cuotas.data ?? []).map((c) => ({ tarjeta_id: c.tarjeta_id!, corte: c.corte!, valor: Number(c.valor ?? 0) })),
+  );
 });
 
 export type CompraUI = Omit<CompraTC, "monto"> & {

@@ -43,6 +43,7 @@ import {
   etiquetaRelativa,
   resumirObligaciones,
 } from "@/lib/domain/obligaciones";
+import type { PagoTarjetaDelMes } from "@/lib/domain/tarjetas";
 import { cn } from "@/lib/utils";
 import {
   AjusteObligacionForm,
@@ -51,6 +52,7 @@ import {
   OmitirObligacionForm,
   ReabrirMesForm,
 } from "./formularios-mes";
+import { PagosTarjeta } from "./pagos-tarjeta";
 
 type Hoja =
   | { tipo: "pagar"; ob: ObligacionMesUI }
@@ -64,6 +66,7 @@ type Hoja =
 export function PantallaMes({
   periodo,
   obligaciones,
+  pagosTarjeta,
   cuentas,
   categorias,
   hoy,
@@ -81,6 +84,7 @@ export function PantallaMes({
     terminado: boolean;
   };
   obligaciones: ObligacionMesUI[];
+  pagosTarjeta: PagoTarjetaDelMes[];
   cuentas: CuentaOpcion[];
   categorias: CategoriaBasica[];
   hoy: string;
@@ -226,6 +230,8 @@ export function PantallaMes({
               </ul>
             </Card>
           ))}
+
+          <PagosTarjeta pagos={pagosTarjeta} periodo={periodo.clave} hoy={hoy} cerrado={cerrado} />
         </div>
 
         <div className="flex flex-col gap-4">
