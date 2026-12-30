@@ -160,7 +160,11 @@ export const parametrosSchema = z.object({
 
 // ── Notificaciones (F9.2) ────────────────────────────────────────────────
 
-export const avisosSchema = z.object({ recordatorios_email: checkbox, recordatorios_push: checkbox });
+export const avisosSchema = z.object({
+  recordatorios_email: checkbox,
+  recordatorios_push: checkbox,
+  avisos_amigos: checkbox,
+});
 
 export const dispositivoPushSchema = z.object({
   endpoint: z.string().refine(esEndpointPush, "Servicio de avisos desconocido"),
@@ -355,10 +359,13 @@ export const prestamoSchema = z
     monto: monto(),
     fecha: fechaISO,
     fecha_esperada: fechaOpcional,
-    cuenta_origen_id: uuid,
+    cuenta_origen_id: uuidOpcional,
     notas: textoOpcional(300),
   })
   .superRefine((p, ctx) => {
+    // Solo uno que ya existía sin cuenta (venía de una deuda con un amigo) puede seguir sin ella.
+    if (!p.cuenta_origen_id && !p.id)
+      ctx.addIssue({ code: "custom", path: ["cuenta_origen_id"], message: "Elige la cuenta" });
     if (p.fecha_esperada && p.fecha_esperada < p.fecha)
       ctx.addIssue({ code: "custom", path: ["fecha_esperada"], message: "Debe ser posterior a la fecha del préstamo" });
   });
@@ -607,17 +614,51 @@ export type RegistrarAtajo = z.infer<typeof registrarAtajoSchema>;
 
 // ── Cuentas de usuario (F7) ────────────────────────────────────────────────
 
+const correo = z
+  .string({ message: "Escribe el correo" })
+  .trim()
+  .toLowerCase()
+  .max(254, "Correo demasiado largo")
+  .pipe(z.email("Escribe un correo válido"));
+
 export const usuarioNuevoSchema = z.object({
   nombre: z.string({ message: "Escribe el nombre" }).trim().min(1, "Escribe el nombre").max(80, "Máximo 80 caracteres"),
-  email: z
-    .string({ message: "Escribe el correo" })
-    .trim()
-    .toLowerCase()
-    .max(254, "Correo demasiado largo")
-    .pipe(z.email("Escribe un correo válido")),
+  email: correo,
   celular: textoOpcional(20),
   ciudad: textoOpcional(60),
 });
+
+// ── Amigos y deudas compartidas (F9.3) ───────────────────────────────────
+
+export const amistadSchema = z.object({ email: correo, nombre: textoOpcional(80) });
+
+export const deudaCompartidaSchema = z
+  .object({
+    amigo_id: uuid,
+    sentido: z.enum(["preste", "me_prestaron"], { message: "Indica quién prestó" }),
+    monto: monto(),
+    fecha: fechaISO,
+    fecha_esperada: fechaOpcional,
+    nota: textoOpcional(200),
+    /** Vacía = no mover ninguna cuenta. */
+    cuenta_id: uuidOpcional,
+  })
+  .superRefine((d, ctx) => {
+    if (d.fecha_esperada && d.fecha_esperada < d.fecha)
+      ctx.addIssue({ code: "custom", path: ["fecha_esperada"], message: "Debe ser posterior a la fecha de la deuda" });
+  });
+
+export const respuestaDeudaSchema = z.object({ id: uuid, cuenta_id: uuidOpcional });
+
+export const pagoCompartidoSchema = z.object({
+  deuda_id: uuid,
+  monto: monto(),
+  fecha: fechaISO,
+  cuenta_id: uuid,
+  nota: textoOpcional(200),
+});
+
+export const respuestaPagoSchema = z.object({ id: uuid, cuenta_id: uuid });
 
 export const bloqueoSchema = z.object({
   user_id: uuid,

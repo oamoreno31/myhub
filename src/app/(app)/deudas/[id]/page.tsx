@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { DetalleDeudaPantalla } from "@/components/deudas/detalle-deuda";
+import { obtenerDeudasCompartidas } from "@/lib/amigos";
 import { obtenerCatalogos } from "@/lib/datos";
 import { obtenerDetalleDeuda } from "@/lib/deudas";
 import { hoyISO } from "@/lib/domain/obligaciones";
@@ -20,8 +21,15 @@ export default async function DeudaPage({ params, searchParams }: PageProps<"/de
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
   const sp = await searchParams;
-  const [detalle, catalogos] = await Promise.all([obtenerDetalleDeuda(id), obtenerCatalogos()]);
+  const [detalle, catalogos, compartidas] = await Promise.all([
+    obtenerDetalleDeuda(id),
+    obtenerCatalogos(),
+    obtenerDeudasCompartidas(),
+  ]);
   if (!detalle) notFound();
+  // Una deuda con un amigo se paga y se cambia en Amigos, con el acuerdo de los dos.
+  const compartida = compartidas.find((d) => d.registro_id === id);
+  if (compartida) redirect(`/amigos?deuda=${compartida.id}`);
   // ?pagar=1&ob=<obligación del mes> llega desde el checklist de Mes.
   const ob = typeof sp.ob === "string" && detalle.cuotasPendientes.some((c) => c.id === sp.ob) ? sp.ob : undefined;
 

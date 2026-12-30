@@ -148,11 +148,13 @@ export function SeccionNotificaciones({
   dispositivos,
   correo,
   push,
+  amigos,
 }: {
   llavePublica: string | null;
   dispositivos: DispositivoFila[];
   correo: boolean;
   push: boolean;
+  amigos: boolean;
 }) {
   const { onSubmit, pendiente } = useAccion(guardarAvisos);
   return (
@@ -169,6 +171,14 @@ export function SeccionNotificaciones({
           </Casilla>
           <Casilla name="recordatorios_email" defaultChecked={correo}>
             Correo con el detalle
+          </Casilla>
+          <h2 className="mt-2 border-t pt-4 font-semibold">Cuando un amigo te escribe</h2>
+          <p className="text-sm text-muted-foreground">
+            Solicitudes, deudas por aceptar y pagos por confirmar. Llegan a tus dispositivos activados o, si no tienes
+            ninguno, a tu correo. Nunca muestran nombres ni montos.
+          </p>
+          <Casilla name="avisos_amigos" defaultChecked={amigos}>
+            Avisarme de mis amigos
           </Casilla>
           <Button type="submit" disabled={pendiente} className="mt-1 self-start">
             {pendiente ? <Loader2Icon className="animate-spin" /> : null} Guardar avisos

@@ -1,6 +1,6 @@
 # 09 · Mejoras: tarjetas, notificaciones, deudas entre usuarios y "El parche"
 
-> Diseño y decisiones **antes de construir**. Escrito el 30-dic-2026. F9.1 y F9.2 están publicadas; lo demás no está construido.
+> Diseño y decisiones **antes de construir**. Escrito el 30-dic-2026. F9.1, F9.2 y F9.3 están publicadas; lo demás no está construido.
 > Cada decisión trae una recomendación (**R**); es la que se usa si no se dice otra cosa.
 > **Confirmado por Omar (30-dic-2026):** decisiones 1 (pago mínimo alterno), 4 (cada quien ve solo sus deudas), 5 (la invitación llega al superadmin) y dólares por tarjeta, con deudas y pagos mínimos separados (§6). En las demás se usa la recomendación.
 
@@ -53,13 +53,22 @@ Algunos bancos (p. ej. Banco de Bogotá) lo ofrecen: se paga **menos que el mín
 - Se comparte **solo la deuda**: nombre de ambos, monto, fecha, nota, pagos y estado. Nunca cuentas, saldos, categorías ni otras deudas.
 - La búsqueda por correo responde siempre lo mismo, exista o no la cuenta: no sirve para averiguar quién usa la app.
 - El superadmin no gana acceso a ninguna de estas cifras.
-- Las tablas (`amistades`, `deudas_compartidas`, `pagos_compartidos`) se leen si se es parte. Se escriben solo con funciones que comprueban a cada parte.
+- Las tablas viven en el esquema `compartido`, que la API no expone: ni siquiera las partes las leen directamente. Se llega solo con funciones que comprueban a cada parte y devuelven lo justo.
 - Al contabilizar se crean los registros normales de cada quien (préstamo otorgado o deuda). Análisis, patrimonio y respaldo siguen iguales, y prestar **no es gasto** (doc 02).
 
 **Decisión 4.** "Ambas personas podrán ver si hay deudas con otras personas": ¿cada quien ve **las suyas** con todos, o también ve las que el otro tiene **con terceros**? **R: solo las propias.** Lo segundo expone las finanzas de alguien que no aceptó mostrarlas.
 **Decisión 5.** Invitar a quien no tiene cuenta: **R: la invitación te llega a ti como solicitud** en *Usuarios* y tú creas la cuenta, porque no hay registro público y el tope es de 10.
 **Decisión 6.** Si la deuda ya existía (la plata salió hace meses): **R: opción "no mover ninguna cuenta"**, que solo registra el saldo.
 **Decisión 7.** Con un mes ya cerrado: **R: se contabiliza con la fecha de aceptación**, porque los meses cerrados no se tocan.
+
+**Al construirla se definió además:**
+
+- El registro propio de una deuda compartida (préstamo o deuda) no se edita, borra ni abona por su cuenta: la base lo impide y la pantalla lleva a *Amigos*.
+- **Anular** una deuda ya aceptada (p. ej. con el monto equivocado) requiere a los dos y solo si no tiene pagos confirmados.
+- Una amistad no se puede quitar mientras haya deudas sin saldar.
+- Los pagos siempre eligen cuenta; "no mover ninguna cuenta" es solo para el monto inicial.
+- Los avisos llegan a los dispositivos activados o, si no hay ninguno, por correo. Se apagan en *Configuración → Notificaciones*.
+- Las deudas compartidas no van en el respaldo (son de dos personas), pero el registro propio sí, y al restaurarlo recupera el vínculo.
 
 ## 5. El parche (F9.4)
 

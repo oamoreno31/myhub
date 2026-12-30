@@ -18,6 +18,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/env.server", () => ({ serverEnv: () => ({ APP_URL: "https://app.test" }) }));
+vi.mock("@/lib/avisos", () => ({ avisarDespues: vi.fn() }));
 vi.mock("@/lib/correo", () => ({ enviarCorreo: m.enviarCorreo }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getClaims: m.getClaims }, rpc: m.rpc }),

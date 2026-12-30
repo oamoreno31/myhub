@@ -1,12 +1,18 @@
 import "server-only";
 import { cache } from "react";
+import { obtenerDeudasCompartidas } from "@/lib/amigos";
 import type { TipoDeuda } from "@/lib/domain/deudas";
 import { createClient } from "@/lib/supabase/server";
 import type { Vista } from "@/types/db";
 
 const num = (v: unknown) => Number(v ?? 0);
 
-export type DeudaResumen = ReturnType<typeof normalizarDeuda>;
+/** `compartida_id`: también es de un amigo y solo cambia con acuerdo de ambos (pantalla Amigos). */
+export type DeudaResumen = ReturnType<typeof normalizarDeuda> & { compartida_id: string | null };
+
+/** Registro propio (préstamo o deuda) → deuda compartida. */
+const mapaCompartidas = async () =>
+  new Map((await obtenerDeudasCompartidas()).flatMap((d) => (d.registro_id ? [[d.registro_id, d.id] as const] : [])));
 
 function normalizarDeuda(d: Vista<"v_estado_deudas">) {
   return {
@@ -48,15 +54,18 @@ function normalizarDeuda(d: Vista<"v_estado_deudas">) {
 }
 
 /** Deudas del usuario (activas primero, luego por saldo). */
-export const obtenerDeudas = cache(async () => {
+export const obtenerDeudas = cache(async (): Promise<DeudaResumen[]> => {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("v_estado_deudas")
-    .select("*")
-    .order("activa", { ascending: false })
-    .order("saldo_capital", { ascending: false });
+  const [{ data, error }, compartidas] = await Promise.all([
+    supabase
+      .from("v_estado_deudas")
+      .select("*")
+      .order("activa", { ascending: false })
+      .order("saldo_capital", { ascending: false }),
+    mapaCompartidas(),
+  ]);
   if (error) throw new Error(error.message);
-  return (data ?? []).map(normalizarDeuda);
+  return (data ?? []).map((d) => ({ ...normalizarDeuda(d), compartida_id: compartidas.get(d.id!) ?? null }));
 });
 
 export type PagoDeudaUI = {
@@ -134,6 +143,7 @@ export const obtenerDetalleDeuda = cache(async (id: string) => {
 export type DetalleDeuda = NonNullable<Awaited<ReturnType<typeof obtenerDetalleDeuda>>>;
 
 export type PrestamoUI = ReturnType<typeof normalizarPrestamo> & {
+  compartida_id: string | null;
   abonos: {
     id: string;
     fecha: string;
@@ -152,8 +162,9 @@ function normalizarPrestamo(p: Vista<"v_prestamos_otorgados">) {
     monto: num(p.monto),
     fecha: p.fecha!,
     fecha_esperada: p.fecha_esperada,
-    cuenta_origen_id: p.cuenta_origen_id!,
-    cuenta_origen_nombre: p.cuenta_origen_nombre ?? "",
+    /** null: se registró sin mover ninguna cuenta. */
+    cuenta_origen_id: p.cuenta_origen_id,
+    cuenta_origen_nombre: p.cuenta_origen_nombre,
     castigado_en: p.castigado_en,
     motivo_castigo: p.motivo_castigo,
     notas: p.notas,
@@ -168,18 +179,20 @@ function normalizarPrestamo(p: Vista<"v_prestamos_otorgados">) {
 /** Préstamos que hiciste, con sus abonos. */
 export const obtenerPrestamos = cache(async (): Promise<PrestamoUI[]> => {
   const supabase = await createClient();
-  const [prestamos, abonos] = await Promise.all([
+  const [prestamos, abonos, compartidas] = await Promise.all([
     supabase.from("v_prestamos_otorgados").select("*").order("fecha", { ascending: false }),
     supabase
       .from("v_movimientos")
       .select("id, fecha, monto, cuenta_id, cuenta_nombre, descripcion, prestamo_otorgado_id, estado_periodo")
       .eq("tipo", "recuperacion_prestamo")
       .order("fecha", { ascending: false }),
+    mapaCompartidas(),
   ]);
   if (prestamos.error) throw new Error(prestamos.error.message);
   if (abonos.error) throw new Error(abonos.error.message);
   return (prestamos.data ?? []).map((p) => ({
     ...normalizarPrestamo(p),
+    compartida_id: compartidas.get(p.id!) ?? null,
     abonos: (abonos.data ?? [])
       .filter((a) => a.prestamo_otorgado_id === p.id)
       .map((a) => ({

@@ -26,6 +26,8 @@ import { extractoCubierto, extractoPendiente, UMBRAL_UTILIZACION_ALERTA } from "
 import { contarPorRevisar } from "@/lib/atajos-datos";
 import { createClient } from "@/lib/supabase/server";
 import { obtenerPagosTarjetaMes, obtenerTarjetas } from "@/lib/tarjetas";
+import { obtenerAmistades, obtenerDeudasCompartidas } from "@/lib/amigos";
+import { porResponder } from "@/lib/domain/compartidas";
 import { obtenerDeudas, obtenerPrestamos, obtenerReembolsos } from "@/lib/deudas";
 import { estadoPrestamo } from "@/lib/domain/deudas";
 import { obtenerCategoriasGasto, obtenerConsumo, obtenerPatrimonio, obtenerPresupuesto } from "@/lib/analisis";
@@ -75,6 +77,8 @@ export default async function InicioPage() {
     porRevisar,
     preferencias,
     pagosTarjeta,
+    amistades,
+    compartidas,
   ] = await Promise.all([
     necesitaBienvenida(),
     obtenerObligacionesMes(fila.id),
@@ -116,6 +120,8 @@ export default async function InicioPage() {
     contarPorRevisar(),
     supabase.from("parametros").select("alertas_ocultas").maybeSingle(),
     obtenerPagosTarjetaMes(periodo, hoy),
+    obtenerAmistades(),
+    obtenerDeudasCompartidas(),
   ]);
 
   const r = resumen.data;
@@ -239,6 +245,20 @@ export default async function InicioPage() {
       tono: "atencion",
       icono: "revisar",
       accion: "Revisar",
+    });
+  const deAmigos = porResponder(amistades, compartidas);
+  if (deAmigos.length > 0)
+    alertas.push({
+      // Con lo más urgente en la clave: si llega algo nuevo, vuelve a aparecer.
+      clave: `amigos:${deAmigos.length}:${deAmigos[0].id}`,
+      texto:
+        deAmigos.length === 1
+          ? "Un amigo espera tu respuesta."
+          : `Tus amigos esperan tu respuesta en ${deAmigos.length} asuntos.`,
+      href: "/amigos",
+      tono: "atencion",
+      icono: "deuda",
+      accion: "Responder",
     });
   if (res.vencidas > 0 && !cerrado)
     alertas.push({

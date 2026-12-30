@@ -832,13 +832,13 @@ isOneToOne: false
                   ]
                 },"parametros": {
                   Row: {
-                    "alertas_ocultas": NonNullable<Json>,"created_at": string,"dia_inicio_mes": number,"imputacion_tc": string,"meta_ahorro_pct": number,"moneda": string,"recordatorios_email": boolean,"recordatorios_push": boolean,"seguridad_social": NonNullable<Json>,"tasa_usura_ea": number | null,"umbral_conciliacion_abs": number,"umbral_conciliacion_pct": number,"umbrales_salud": NonNullable<Json>,"updated_at": string,"user_id": string,"zona_horaria": string
+                    "alertas_ocultas": NonNullable<Json>,"avisos_amigos": boolean,"created_at": string,"dia_inicio_mes": number,"imputacion_tc": string,"meta_ahorro_pct": number,"moneda": string,"recordatorios_email": boolean,"recordatorios_push": boolean,"seguridad_social": NonNullable<Json>,"tasa_usura_ea": number | null,"umbral_conciliacion_abs": number,"umbral_conciliacion_pct": number,"umbrales_salud": NonNullable<Json>,"updated_at": string,"user_id": string,"zona_horaria": string
                   }
                   Insert: {
-                    "alertas_ocultas"?: NonNullable<Json>,"created_at"?: string,"dia_inicio_mes"?: number,"imputacion_tc"?: string,"meta_ahorro_pct"?: number,"moneda"?: string,"recordatorios_email"?: boolean,"recordatorios_push"?: boolean,"seguridad_social"?: NonNullable<Json>,"tasa_usura_ea"?: number | null,"umbral_conciliacion_abs"?: number,"umbral_conciliacion_pct"?: number,"umbrales_salud"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"zona_horaria"?: string
+                    "alertas_ocultas"?: NonNullable<Json>,"avisos_amigos"?: boolean,"created_at"?: string,"dia_inicio_mes"?: number,"imputacion_tc"?: string,"meta_ahorro_pct"?: number,"moneda"?: string,"recordatorios_email"?: boolean,"recordatorios_push"?: boolean,"seguridad_social"?: NonNullable<Json>,"tasa_usura_ea"?: number | null,"umbral_conciliacion_abs"?: number,"umbral_conciliacion_pct"?: number,"umbrales_salud"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"zona_horaria"?: string
                   }
                   Update: {
-                    "alertas_ocultas"?: NonNullable<Json>,"created_at"?: string,"dia_inicio_mes"?: number,"imputacion_tc"?: string,"meta_ahorro_pct"?: number,"moneda"?: string,"recordatorios_email"?: boolean,"recordatorios_push"?: boolean,"seguridad_social"?: NonNullable<Json>,"tasa_usura_ea"?: number | null,"umbral_conciliacion_abs"?: number,"umbral_conciliacion_pct"?: number,"umbrales_salud"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"zona_horaria"?: string
+                    "alertas_ocultas"?: NonNullable<Json>,"avisos_amigos"?: boolean,"created_at"?: string,"dia_inicio_mes"?: number,"imputacion_tc"?: string,"meta_ahorro_pct"?: number,"moneda"?: string,"recordatorios_email"?: boolean,"recordatorios_push"?: boolean,"seguridad_social"?: NonNullable<Json>,"tasa_usura_ea"?: number | null,"umbral_conciliacion_abs"?: number,"umbral_conciliacion_pct"?: number,"umbrales_salud"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"zona_horaria"?: string
                   }
                   Relationships: [
                     
@@ -858,13 +858,13 @@ isOneToOne: false
                   ]
                 },"prestamos_otorgados": {
                   Row: {
-                    "castigado_en": string | null,"created_at": string,"cuenta_origen_id": string,"deudor": string,"fecha": string,"fecha_esperada": string | null,"id": string,"monto": number,"motivo_castigo": string | null,"movimiento_id": string | null,"notas": string | null,"updated_at": string,"user_id": string
+                    "castigado_en": string | null,"created_at": string,"cuenta_origen_id": string | null,"deudor": string,"fecha": string,"fecha_esperada": string | null,"id": string,"monto": number,"motivo_castigo": string | null,"movimiento_id": string | null,"notas": string | null,"updated_at": string,"user_id": string
                   }
                   Insert: {
-                    "castigado_en"?: string | null,"created_at"?: string,"cuenta_origen_id": string,"deudor": string,"fecha": string,"fecha_esperada"?: string | null,"id"?: string,"monto": number,"motivo_castigo"?: string | null,"movimiento_id"?: string | null,"notas"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "castigado_en"?: string | null,"created_at"?: string,"cuenta_origen_id"?: string | null,"deudor": string,"fecha": string,"fecha_esperada"?: string | null,"id"?: string,"monto": number,"motivo_castigo"?: string | null,"movimiento_id"?: string | null,"notas"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "castigado_en"?: string | null,"created_at"?: string,"cuenta_origen_id"?: string,"deudor"?: string,"fecha"?: string,"fecha_esperada"?: string | null,"id"?: string,"monto"?: number,"motivo_castigo"?: string | null,"movimiento_id"?: string | null,"notas"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "castigado_en"?: string | null,"created_at"?: string,"cuenta_origen_id"?: string | null,"deudor"?: string,"fecha"?: string,"fecha_esperada"?: string | null,"id"?: string,"monto"?: number,"motivo_castigo"?: string | null,"movimiento_id"?: string | null,"notas"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -1616,6 +1616,51 @@ isOneToOne: false
                 }
           }
           Functions: {
+"admin_descartar_invitacion":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"admin_listar_invitaciones":
+{ Args: Record<PropertyKey, never>; Returns: { "created_at": string,"email": string,"id": string,"invitado_por": string,"nombre": string | null }[]
+                           },
+"anular_deuda_compartida":
+{ Args: { "p_anular"?: boolean,"p_id": string }; Returns: boolean
+                           },
+"cancelar_deuda_compartida":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"cancelar_pago_compartido":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"crear_deuda_compartida":
+{ Args: { "p_amigo": string,"p_cuenta"?: string,"p_fecha": string,"p_fecha_esperada"?: string,"p_monto": number,"p_nota"?: string,"p_yo_preste": boolean }; Returns: string
+                           },
+"mis_amistades":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"mis_deudas_compartidas":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"quitar_amistad":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"registrar_pago_compartido":
+{ Args: { "p_cuenta": string,"p_deuda": string,"p_fecha": string,"p_monto": number,"p_nota"?: string }; Returns: string
+                           },
+"responder_amistad":
+{ Args: { "p_aceptar": boolean,"p_id": string }; Returns: undefined
+                           },
+"responder_deuda_compartida":
+{ Args: { "p_aceptar": boolean,"p_cuenta"?: string,"p_id": string }; Returns: undefined
+                           },
+"responder_pago_compartido":
+{ Args: { "p_confirmar": boolean,"p_cuenta"?: string,"p_id": string }; Returns: undefined
+                           },
+"solicitar_amistad":
+{ Args: { "p_email": string,"p_nombre"?: string }; Returns: undefined
+                           },
+"tomar_avisos":
+{ Args: Record<PropertyKey, never>; Returns: { "dispositivos": Json,"email": string | null,"tipo": string,"user_id": string }[]
+                           },
 "actualizar_mi_perfil":
 { Args: { "p_celular"?: string,"p_ciudad"?: string,"p_nombre": string }; Returns: undefined
                            },

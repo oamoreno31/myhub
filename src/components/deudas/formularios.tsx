@@ -777,7 +777,7 @@ export type PrestamoEditable = {
   monto: number;
   fecha: string;
   fecha_esperada: string | null;
-  cuenta_origen_id: string;
+  cuenta_origen_id: string | null;
   notas: string | null;
 };
 
@@ -794,7 +794,9 @@ export function PrestamoForm({
 }) {
   const { onSubmit, pendiente, errores } = useAccion(guardarPrestamo, () => onGuardado?.());
   const [monto, setMonto] = useState<number | null>(prestamo?.monto ?? null);
-  const [cuentaId, setCuentaId] = useState(prestamo?.cuenta_origen_id ?? cuentaPorDefecto(cuentas)?.id ?? "");
+  const [cuentaId, setCuentaId] = useState(
+    prestamo ? (prestamo.cuenta_origen_id ?? "") : (cuentaPorDefecto(cuentas)?.id ?? ""),
+  );
   const cuenta = cuentas.find((c) => c.id === cuentaId);
 
   return (
@@ -843,6 +845,7 @@ export function PrestamoForm({
           value={cuentaId}
           onChange={(e) => setCuentaId(e.target.value)}
         >
+          {prestamo && !prestamo.cuenta_origen_id ? <option value="">No movió ninguna cuenta</option> : null}
           {cuentas.map((c) => (
             <option key={c.id} value={c.id}>
               {c.nombre}

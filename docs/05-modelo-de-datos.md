@@ -63,6 +63,7 @@ erDiagram
 | tasa_usura_ea | numeric(7,4) | (F5) Tasa de usura de referencia, editable; avisa si una deuda la supera |
 | seguridad_social | jsonb | `{ibc_pct, salud_pct, pension_pct, arl_clase, smmlv}` editables por año |
 | recordatorios_email | boolean | |
+| avisos_amigos | boolean | (F9.3) Avisos de solicitudes, deudas y pagos con amigos |
 
 ### 3.2 `cuentas`
 id · user_id · nombre · tipo `tipo_cuenta` · entidad · saldo_inicial · fecha_saldo_inicial · color · activa · orden
@@ -129,6 +130,7 @@ id · user_id · deuda_id · movimiento_id · fecha · monto · a_capital · a_i
 id · user_id · deudor · monto · fecha · fecha_esperada · tasa (opcional) · estado (`vigente`, `pagado`, `castigado`) · notas
 > Entrega = movimiento `prestamo_otorgado`; abonos = movimientos `recuperacion_prestamo`.
 > **Implementado (F3):** `cuenta_origen_id`, `movimiento_id` (entrega creada por trigger), `castigado_en` + `motivo_castigo` (en vez de `estado`; pagado/vencido se calculan) y `movimientos.prestamo_otorgado_id`. **Reembolsos Devtopia:** `movimientos.reembolsado_por_id` y `compras_tc.reembolsado_por_id` apuntan al movimiento `reembolso_devtopia` (función `registrar_reembolso`); marcarlo no cuenta como editar un mes cerrado.
+> **F9.3:** `cuenta_origen_id` puede ser nula (deuda con un amigo registrada sin mover ninguna cuenta).
 
 ### 3.15 `aportes_cooperativa`
 Se modela con movimientos `aporte` a una cuenta tipo `cooperativa` (su saldo = ahorro). El crédito cooperativo es una fila en `deudas` con tipo `cooperativa`. Una obligación puede tener **dos componentes** (aporte + cuota) desglosados al pagar.
@@ -213,6 +215,20 @@ id · user_id · entidad · entidad_id · accion · antes jsonb · despues jsonb
 | `admin_listar_solicitudes`, `admin_listar_usuarios`, `admin_resumen`, `admin_listar_bitacora` | Solo superadmin; solo datos de registro y estado. |
 | `admin_cambiar_estado(user, estado, motivo)` | Bloquea o desbloquea y lo registra en la bitácora. Altas y desbloqueos respetan `parametros_sistema.max_usuarios` (trigger en `perfiles`). |
 | `admin_registrar(…)`, `admin_completar_alta(…)`, `usuarios_activos()` | Solo `service_role` (servidor y cron). |
+
+### 5.3 Amigos y deudas compartidas (F9.3, docs/09 §4)
+
+Tablas en el esquema `compartido` (sin permisos para nadie; no expuesto por la API): `amistades`, `deudas`, `pagos` y `avisos`. Enlazan el registro propio de cada parte por id, sin llave foránea, para sobrevivir a un respaldo restaurado.
+
+| Objeto | Descripción |
+|---|---|
+| `mis_amistades()`, `mis_deudas_compartidas()` | Lecturas de la sesión, sin cuentas ni registros del otro. |
+| `solicitar_amistad`, `responder_amistad`, `quitar_amistad` | Responde igual exista o no la cuenta. |
+| `crear_`, `responder_`, `cancelar_`, `anular_deuda_compartida` | Al aceptar se crean el préstamo otorgado y la deuda de cada quien. |
+| `registrar_`, `responder_`, `cancelar_pago_compartido` | Al confirmar se crean el abono y el pago de deuda. |
+| `admin_listar_invitaciones()`, `admin_descartar_invitacion(id)` | Solo superadmin: correos invitados que no tienen cuenta. |
+| `tomar_avisos()` | Solo `service_role`: entrega cada aviso una sola vez. |
+| `compartido.proteger_registro()` | Trigger en `prestamos_otorgados`, `deudas`, `pagos_deuda` y `movimientos`: impide cambiar un lado sin acuerdo. |
 
 ## 6. Triggers
 

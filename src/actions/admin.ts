@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { type EstadoAccion, exito, falla } from "@/lib/acciones";
+import { avisarDespues } from "@/lib/avisos";
 import { enviarCorreo, type ResultadoCorreo } from "@/lib/correo";
 import { armarCorreoContrasena, enlaceContrasena } from "@/lib/domain/correo-contrasena";
 import { serverEnv } from "@/lib/env.server";
@@ -93,6 +94,8 @@ export async function crearUsuario(_prev: EstadoAccion, formData: FormData): Pro
   }
 
   const envio = await enviarEnlaceContrasena(admin, { email, nombre, nueva: true });
+  // Si alguien la había invitado, ya tiene una solicitud de amistad esperándola.
+  avisarDespues();
   revalidar();
   if (!envio.ok) {
     return exito(
@@ -101,6 +104,17 @@ export async function crearUsuario(_prev: EstadoAccion, formData: FormData): Pro
     );
   }
   return exito(`Usuario creado. Le enviamos a ${email} el enlace para crear su contraseña.`);
+}
+
+/** Descarta la invitación que un usuario hizo a alguien sin cuenta. */
+export async function descartarInvitacion(id: string): Promise<EstadoAccion> {
+  const sesion = await sesionSuperadmin();
+  if (!sesion) return falla(SIN_PERMISO);
+  if (!uuid.safeParse(id).success) return falla("Invitación inválida");
+  const { error } = await sesion.supabase.rpc("admin_descartar_invitacion", { p_id: id });
+  if (error) return falla(error);
+  revalidar();
+  return exito("Invitación descartada.");
 }
 
 export async function enviarRecuperacion(userId: string): Promise<EstadoAccion> {

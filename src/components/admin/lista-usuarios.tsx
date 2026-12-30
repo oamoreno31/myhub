@@ -1,9 +1,24 @@
 "use client";
 
-import { BanIcon, CircleCheckIcon, InfoIcon, Loader2Icon, LockOpenIcon, MailIcon, UserPlusIcon } from "lucide-react";
+import {
+  BanIcon,
+  CircleCheckIcon,
+  InfoIcon,
+  Loader2Icon,
+  LockOpenIcon,
+  MailIcon,
+  UserPlusIcon,
+  XIcon,
+} from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { bloquearUsuario, crearUsuario, desbloquearUsuario, enviarRecuperacion } from "@/actions/admin";
+import {
+  bloquearUsuario,
+  crearUsuario,
+  desbloquearUsuario,
+  descartarInvitacion,
+  enviarRecuperacion,
+} from "@/actions/admin";
 import { BotonConfirmar } from "@/components/formularios/boton-confirmar";
 import { HojaFormulario } from "@/components/formularios/hoja-formulario";
 import { EncabezadoPagina } from "@/components/layout/encabezado-pagina";
@@ -27,10 +42,29 @@ export type UsuarioFila = {
   ultimoIngreso: string | null;
 };
 
+/** Alguien que un usuario quiso agregar como amigo y que no tiene cuenta. */
+export type Invitacion = {
+  id: string;
+  email: string;
+  nombre: string | null;
+  invitado_por: string;
+  created_at: string;
+};
+
 const fecha = (iso: string) =>
   new Date(iso).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" });
 
-export function ListaUsuarios({ usuarios, activos, tope }: { usuarios: UsuarioFila[]; activos: number; tope: number }) {
+export function ListaUsuarios({
+  usuarios,
+  invitaciones,
+  activos,
+  tope,
+}: {
+  usuarios: UsuarioFila[];
+  invitaciones: Invitacion[];
+  activos: number;
+  tope: number;
+}) {
   const lleno = activos >= tope;
   return (
     <div className="flex flex-col gap-6">
@@ -57,6 +91,20 @@ export function ListaUsuarios({ usuarios, activos, tope }: { usuarios: UsuarioFi
           No quedan cupos. Bloquea una cuenta que ya no se use para liberar uno.
         </p>
       ) : null}
+      {invitaciones.length > 0 ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-xs font-extrabold tracking-wider text-muted-foreground uppercase">
+            Invitaciones de tus usuarios ({invitaciones.length})
+          </h2>
+          <Card className="gap-0 py-1">
+            <ul className="divide-y">
+              {invitaciones.map((i) => (
+                <FilaInvitacion key={i.id} invitacion={i} activos={activos} tope={tope} />
+              ))}
+            </ul>
+          </Card>
+        </section>
+      ) : null}
       <Card className="gap-0 py-1">
         <ul className="divide-y">
           {usuarios.map((u) => (
@@ -65,6 +113,50 @@ export function ListaUsuarios({ usuarios, activos, tope }: { usuarios: UsuarioFi
         </ul>
       </Card>
     </div>
+  );
+}
+
+function FilaInvitacion({ invitacion: i, activos, tope }: { invitacion: Invitacion; activos: number; tope: number }) {
+  const [pendiente, startTransition] = useTransition();
+  const quien = i.nombre ?? i.email;
+  return (
+    <li className="flex flex-col gap-2 py-3 lg:flex-row lg:items-center lg:justify-between" aria-label={quien}>
+      <div className="flex min-w-0 flex-col">
+        <span className="font-bold break-words">{quien}</span>
+        {i.nombre ? <span className="text-sm break-all">{i.email}</span> : null}
+        <span className="text-xs text-muted-foreground">
+          La invitó {i.invitado_por} · {fecha(i.created_at)}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <HojaFormulario
+          titulo={`Crear la cuenta de ${quien}`}
+          descripcion="La persona crea su propia contraseña desde el correo que recibe."
+          trigger={
+            <Button disabled={pendiente || activos >= tope}>
+              <UserPlusIcon /> Crear cuenta
+            </Button>
+          }
+        >
+          {(cerrar) => <FormularioUsuario activos={activos} tope={tope} inicial={i} onListo={cerrar} />}
+        </HojaFormulario>
+        <BotonConfirmar
+          etiqueta="Descartar"
+          icono={<XIcon />}
+          titulo={`¿Descartar la invitación a ${quien}?`}
+          detalle={`${i.invitado_por} verá que su solicitud no fue aceptada.`}
+          confirmar="Descartar"
+          disabled={pendiente}
+          onConfirmar={() =>
+            startTransition(async () => {
+              const r = await descartarInvitacion(i.id);
+              if (r.ok) toast.success(r.mensaje);
+              else toast.error(r.error);
+            })
+          }
+        />
+      </div>
+    </li>
   );
 }
 
@@ -148,14 +240,31 @@ function Fila({ usuario: u }: { usuario: UsuarioFila }) {
   );
 }
 
-function FormularioUsuario({ activos, tope, onListo }: { activos: number; tope: number; onListo: () => void }) {
+function FormularioUsuario({
+  activos,
+  tope,
+  inicial,
+  onListo,
+}: {
+  activos: number;
+  tope: number;
+  inicial?: { nombre: string | null; email: string };
+  onListo: () => void;
+}) {
   const { onSubmit, pendiente, errores } = useAccion(crearUsuario, onListo);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(inicial?.email ?? "");
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
       <Campo id="us-nombre" etiqueta="Nombre" error={errores.nombre}>
-        <Input {...ariaCampo("us-nombre", errores.nombre)} name="nombre" maxLength={80} autoComplete="off" required />
+        <Input
+          {...ariaCampo("us-nombre", errores.nombre)}
+          name="nombre"
+          defaultValue={inicial?.nombre ?? ""}
+          maxLength={80}
+          autoComplete="off"
+          required
+        />
       </Campo>
       <Campo id="us-email" etiqueta="Correo" error={errores.email}>
         <Input

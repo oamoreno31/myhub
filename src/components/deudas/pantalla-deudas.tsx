@@ -4,6 +4,7 @@ import {
   ArchiveIcon,
   BuildingIcon,
   HandCoinsIcon,
+  HandshakeIcon,
   LandmarkIcon,
   LockIcon,
   PencilIcon,
@@ -241,6 +242,7 @@ export function PantallaDeudas({
                 ))}
               </div>
             )}
+            <PistaAmigos />
             <p className="text-sm text-muted-foreground">
               Intereses y seguros pagados en {hoy.slice(0, 4)}: <strong>{formatearCOP(interesesAnio)}</strong>. Las
               tarjetas de crédito están en{" "}
@@ -308,6 +310,7 @@ export function PantallaDeudas({
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate font-semibold">{p.deudor}</span>
                           <span className="truncate text-xs text-muted-foreground">
+                            {p.compartida_id ? "Con un amigo · " : ""}
                             {fechaMedia(p.fecha)} · prestaste {formatearCOP(p.monto)}
                             {p.fecha_esperada && p.estado !== "pagado"
                               ? ` · quedó para el ${fechaCorta(p.fecha_esperada)}`
@@ -328,6 +331,7 @@ export function PantallaDeudas({
             </Card>
           )
         ) : null}
+        {pestana === "me-deben" ? <PistaAmigos /> : null}
 
         {pestana === "devtopia" && conDevtopia ? (
           <PanelDevtopia reembolsos={reembolsos} cuentas={cuentas} hoy={hoy} ejecutar={ejecutar} />
@@ -382,6 +386,18 @@ export function PantallaDeudas({
   );
 }
 
+function PistaAmigos() {
+  return (
+    <p className="text-sm text-muted-foreground">
+      ¿Es con alguien que también usa Plata Clara? Regístrala en{" "}
+      <Link href="/amigos" className="font-semibold text-primary hover:underline">
+        Amigos
+      </Link>{" "}
+      y los dos la verán.
+    </p>
+  );
+}
+
 function Resumen({
   etiqueta,
   valor,
@@ -417,7 +433,7 @@ function FichaDeuda({ d, hoy }: { d: DeudaResumen; hoy: string }) {
   const avance = Math.round(Math.min(Math.max(d.avance, 0), 1) * 100);
   return (
     <Link
-      href={`/deudas/${d.id}`}
+      href={d.compartida_id ? `/amigos?deuda=${d.compartida_id}` : `/deudas/${d.id}`}
       className="flex min-w-0 flex-col gap-4 rounded-2xl border bg-card p-5 outline-none hover:border-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <div className="flex items-start gap-3">
@@ -464,7 +480,9 @@ function FichaDeuda({ d, hoy }: { d: DeudaResumen; hoy: string }) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
         <span className="text-muted-foreground">
-          {formatearCOP(d.cuota_total)}/mes · próxima {etiquetaRelativa(proxima, hoy)}
+          {d.compartida_id
+            ? "Compartida: los pagos se registran en Amigos"
+            : `${formatearCOP(d.cuota_total)}/mes · próxima ${etiquetaRelativa(proxima, hoy)}`}
         </span>
         {p?.termina && p.fechaFin ? (
           <span className="text-xs text-muted-foreground">termina {fechaMedia(p.fechaFin)}</span>
@@ -506,7 +524,7 @@ function DetallePrestamo({
           </Badge>
         </div>
         <Linea etiqueta="Le prestaste" valor={`${formatearCOP(p.monto)} el ${fechaMedia(p.fecha)}`} />
-        <Linea etiqueta="Salió de" valor={p.cuenta_origen_nombre} />
+        <Linea etiqueta="Salió de" valor={p.cuenta_origen_nombre ?? "no movió ninguna cuenta"} />
         <Linea etiqueta="Te ha abonado" valor={formatearCOP(p.abonado)} />
         {p.fecha_esperada ? <Linea etiqueta="Quedó de pagar" valor={fechaMedia(p.fecha_esperada)} /> : null}
         {p.castigado_en ? (
@@ -516,12 +534,19 @@ function DetallePrestamo({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {p.saldo > 0 ? (
+        {p.compartida_id ? (
+          <Button asChild>
+            <Link href={`/amigos?deuda=${p.compartida_id}`}>
+              <HandshakeIcon /> Pagos y cambios en Amigos
+            </Link>
+          </Button>
+        ) : null}
+        {p.saldo > 0 && !p.compartida_id ? (
           <Button onClick={onAbonar}>
             <HandCoinsIcon /> Registrar abono
           </Button>
         ) : null}
-        {!p.cerrado ? (
+        {!p.cerrado && !p.compartida_id ? (
           <Button variant="outline" onClick={onEditar}>
             <PencilIcon /> Editar
           </Button>
@@ -556,7 +581,7 @@ function DetallePrestamo({
                   </span>
                 </span>
                 <strong className="text-success">+ {formatearCOP(a.monto)}</strong>
-                {a.cerrado ? (
+                {p.compartida_id ? null : a.cerrado ? (
                   <LockIcon className="size-3.5 text-muted-foreground" aria-label="Mes cerrado" />
                 ) : (
                   <>
@@ -590,7 +615,7 @@ function DetallePrestamo({
         )}
       </section>
 
-      {p.n_abonos === 0 && !p.cerrado ? (
+      {p.n_abonos === 0 && !p.cerrado && !p.compartida_id ? (
         <BotonConfirmar
           etiqueta="Eliminar préstamo"
           titulo={`¿Eliminar el préstamo a ${p.deudor}?`}

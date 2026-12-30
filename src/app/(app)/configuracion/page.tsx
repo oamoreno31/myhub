@@ -129,7 +129,7 @@ export default async function ConfiguracionPage({ searchParams }: PageProps<"/co
     contenido = <SeccionDatos periodoActual={periodoActual} semanales={semanales} />;
   } else if (seccion === "notificaciones") {
     const [parametros, dispositivos] = await Promise.all([
-      supabase.from("parametros").select("recordatorios_email, recordatorios_push").maybeSingle(),
+      supabase.from("parametros").select("recordatorios_email, recordatorios_push, avisos_amigos").maybeSingle(),
       supabase
         .from("suscripciones_push")
         .select("id, nombre, endpoint, created_at")
@@ -147,6 +147,7 @@ export default async function ConfiguracionPage({ searchParams }: PageProps<"/co
         }))}
         correo={parametros.data?.recordatorios_email ?? true}
         push={parametros.data?.recordatorios_push ?? true}
+        amigos={parametros.data?.avisos_amigos ?? true}
       />
     );
   } else {
